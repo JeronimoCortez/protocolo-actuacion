@@ -16,6 +16,7 @@
   --label: oklch(0.42 0.02 250);
 
   /* Tokens del rediseño (se exponen en tailwind.config como colores "ds-*") */
+  --ds-navy-950: #171b3d;
   --ds-navy-900: #212651;
   --ds-navy-800: #2b3166;
   --ds-navy-700: #3a4380;
@@ -25,7 +26,9 @@
   --ds-n-200: #dce1ec;
   --ds-n-300: #c9d0e0;
   --ds-n-600: #5b6278;
+  --ds-n-700: #4a5168;
   --ds-n-900: #1f2433;
+  --ds-green-800: #17603a;
   --ds-green-700: #1f7a44;
   --ds-green-600: #2e8b57;
   --ds-green-100: #ddf1e5;
@@ -36,6 +39,7 @@
   --ds-red-800: #752728;
   --ds-red-700: #8f2f31;
   --ds-red-600: #bc4749;
+  --ds-red-200: #e9b8b9;
   --ds-red-100: #f6dede;
   --ds-red-50: #fcf0f0;
   --ds-white: #ffffff;

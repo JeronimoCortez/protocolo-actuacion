@@ -1,36 +1,13 @@
 "use client";
 
 import { Info } from "lucide-react";
-import { useEffect, useState } from "react";
-import { DAE_SCHEDULE, formatScheduleTime, isDaeOpen } from "../lib/daeSchedule";
+import { DAE_SCHEDULE_LABEL, useDaeStatus } from "../lib/daeSchedule";
+import DaeStatusPill from "./DaeStatusPill";
 import { ClockIcon, PhoneIcon } from "./icons";
-
-const OPEN_TIME = formatScheduleTime(DAE_SCHEDULE.open);
-const SCHEDULE_LABEL = `${OPEN_TIME} a ${formatScheduleTime(DAE_SCHEDULE.close)} hs`;
-
-function ScheduleStatus({ isOpen }) {
-  return (
-    <span
-      className={`inline-flex h-7 items-center gap-2 rounded px-2 text-sm font-semibold leading-5 ${
-        isOpen ? "bg-ds-green-100 text-ds-green-700" : "bg-ds-amber-100 text-ds-amber-800"
-      }`}
-    >
-      <span className={`h-2 w-2 shrink-0 rounded-full ${isOpen ? "bg-ds-green-600" : "bg-ds-amber-400"}`} aria-hidden="true" />
-      {isOpen ? "Abierto ahora" : `Cerrado · abre ${OPEN_TIME}`}
-    </span>
-  );
-}
 
 export default function DaeCentralCard({ className = "" }) {
   // null hasta hidratar: antes solo se muestra el horario, sin estado, para no generar diferencias con el HTML del servidor.
-  const [isOpen, setIsOpen] = useState(null);
-
-  useEffect(() => {
-    const update = () => setIsOpen(isDaeOpen(new Date()));
-    update();
-    const intervalId = window.setInterval(update, 60_000);
-    return () => window.clearInterval(intervalId);
-  }, []);
+  const isOpen = useDaeStatus();
 
   return (
     <aside
@@ -43,11 +20,11 @@ export default function DaeCentralCard({ className = "" }) {
       <div className="mt-4 flex flex-wrap items-center gap-[14px]">
         {/* aria-live se agrega junto con el primer estado, así solo se anuncian los cambios posteriores */}
         <span aria-live={isOpen === null ? undefined : "polite"}>
-          {isOpen === null ? null : <ScheduleStatus isOpen={isOpen} />}
+          {isOpen === null ? null : <DaeStatusPill isOpen={isOpen} />}
         </span>
         <span className="inline-flex items-center gap-1.5 text-sm leading-5 text-ds-n-600">
           <ClockIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-          {SCHEDULE_LABEL}
+          {DAE_SCHEDULE_LABEL}
         </span>
       </div>
 
