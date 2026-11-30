@@ -1,7 +1,8 @@
 ﻿"use client";
 
 import { useState } from "react";
-import { AlertCircleIcon, ChevronUpIcon, GlobeIcon, MedicalIcon, PhoneIcon, XIcon } from "./icons";
+import { Phone, X } from "lucide-react";
+import { AlertCircleIcon, GlobeIcon, MedicalIcon, PhoneIcon, XIcon } from "./icons";
 import { quickAccess as defaultQuickAccess } from "../data/home";
 
 function QuickAccessIcon({ icon }) {
@@ -16,7 +17,7 @@ export default function FloatingEmergencyFab({ quickAccess = defaultQuickAccess 
   const quickAccessItems = Array.isArray(quickAccess) ? quickAccess : defaultQuickAccess;
 
   return (
-    <div className="fixed bottom-6 right-6 z-[100] flex flex-col items-end gap-3">
+    <div className="fixed bottom-[calc(24px+env(safe-area-inset-bottom))] right-6 z-[100] flex flex-col items-end gap-3">
       {isFabOpen && (
         <div
           id="fab-menu"
@@ -70,19 +71,21 @@ export default function FloatingEmergencyFab({ quickAccess = defaultQuickAccess 
         </div>
       )}
 
+      {/* Halo estático (::before) a 5px del botón; se oculta al presionar, con foco y con el panel abierto */}
       <button
-        className={`flex h-[58px] w-[58px] items-center justify-center rounded-full text-white transition hover:scale-105 ${
-          isFabOpen
-            ? "bg-[oklch(0.3_0.03_250)] shadow-[0_4px_20px_rgba(0,0,0,0.3)]"
-            : "animate-emergency-pulse bg-[oklch(0.5_0.25_25)] shadow-[0_4px_20px_oklch(0.5_0.25_25_/_0.5)]"
-        }`}
-        aria-label="Acceso rápido de emergencia"
+        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-ds-red-700 text-ds-white shadow-[0_4px_12px_rgba(33,38,81,0.14)] transition-[background-color,box-shadow] duration-150 before:pointer-events-none before:absolute before:-inset-[5px] before:rounded-full before:border-2 before:border-ds-red-700 before:opacity-[0.28] before:transition-opacity before:duration-150 before:content-[''] hover:bg-ds-red-800 hover:shadow-[0_12px_32px_rgba(33,38,81,0.18)] hover:before:opacity-[0.42] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_#FFFFFF,0_0_0_5px_var(--ds-blue-600)] focus-visible:before:opacity-0 active:scale-[0.97] active:bg-ds-red-900 active:shadow-[0_1px_2px_rgba(33,38,81,0.2)] active:before:opacity-0 aria-expanded:before:opacity-0 motion-reduce:transition-none motion-reduce:before:transition-none motion-reduce:active:scale-100 md:w-auto md:gap-[10px] md:px-5"
+        aria-label={isFabOpen ? "Cerrar acceso rápido" : "Emergencia: abrir acceso rápido"}
         aria-expanded={isFabOpen}
         aria-controls="fab-menu"
         onClick={() => setIsFabOpen((prev) => !prev)}
         type="button"
       >
-        {isFabOpen ? <ChevronUpIcon className="h-6 w-6" /> : <AlertCircleIcon className="h-6 w-6" />}
+        {isFabOpen ? (
+          <X size={28} strokeWidth={2} aria-hidden="true" />
+        ) : (
+          <Phone size={28} strokeWidth={2} aria-hidden="true" />
+        )}
+        <span className="sr-only text-base font-bold leading-none md:not-sr-only">{isFabOpen ? "Cerrar" : "Emergencia"}</span>
       </button>
     </div>
   );
