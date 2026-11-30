@@ -1057,10 +1057,12 @@ function ProtocolosPageContent() {
     const subejeParam = String(searchParams.get("subeje") ?? "").trim();
     const matchedSubeje = subejeParam
       ? matchedEje.subejes?.find((item) => String(item?.numero ?? "").trim() === subejeParam) ?? null
-      : matchedEje.subejes?.[0] ?? null;
+      : null;
 
+    // Sin ?subeje= se comporta como el selector manual: con subejes reales queda sin selección.
+    const defaultSubejeId = matchedEje.hasRealSubejes ? "" : matchedEje.subejes?.[0]?.id ?? "";
     const nextEjeId = matchedEje.id;
-    const nextSubejeId = matchedSubeje?.id ?? matchedEje.subejes?.[0]?.id ?? "";
+    const nextSubejeId = matchedSubeje?.id ?? defaultSubejeId;
 
     setSelectedEjeId((current) => (current === nextEjeId ? current : nextEjeId));
     setSelectedSubejeId((current) => (current === nextSubejeId ? current : nextSubejeId));

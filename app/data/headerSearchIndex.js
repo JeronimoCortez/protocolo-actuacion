@@ -37,6 +37,11 @@ import generalAlvearData from "./contactos/por-departamento/general-alvear/gener
 
 const EJE_DATASETS = [ejeUno, ejeDos, ejeTres, ejeCuatro, ejeCinco, ejeSeis, ejeSiete, ejeOcho, ejeNueve, ejeDiez, ejeOnce];
 
+// Ejes para la franja del header, en orden 1 → 11.
+export const ejesNav = EJE_DATASETS.map((eje) => ({ numero: String(eje.numero).trim(), nombre: eje.nombre })).sort(
+  (a, b) => Number(a.numero) - Number(b.numero)
+);
+
 const DEPARTMENT_SOURCES = [
   { label: "Capital", data: capitalData },
   { label: "Godoy Cruz", data: godoyCruzData },

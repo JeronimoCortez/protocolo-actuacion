@@ -14,6 +14,64 @@
   --text: oklch(0.24 0.015 250);
   --text-soft: oklch(0.39 0.015 250);
   --label: oklch(0.42 0.02 250);
+
+  /* Tokens del rediseño (se exponen en tailwind.config como colores "ds-*") */
+  --ds-navy-900: #212651;
+  --ds-navy-800: #2b3166;
+  --ds-navy-700: #3a4380;
+  --ds-navy-100: #eef1f8;
+  --ds-navy-50: #f6f8fc;
+  --ds-blue-600: #2f55c8;
+  --ds-n-200: #dce1ec;
+  --ds-n-300: #c9d0e0;
+  --ds-n-600: #5b6278;
+  --ds-n-900: #1f2433;
+  --ds-green-700: #1f7a44;
+  --ds-green-600: #2e8b57;
+  --ds-green-100: #ddf1e5;
+  --ds-amber-100: #fff1c2;
+  --ds-amber-400: #ffcd37;
+  --ds-amber-800: #7a5600;
+  --ds-red-700: #8f2f31;
+  --ds-red-600: #bc4749;
+  --ds-red-100: #f6dede;
+  --ds-red-50: #fcf0f0;
+  --ds-white: #ffffff;
+
+  /* Franja de pestañas del header, de izquierda a derecha */
+  --ds-stripe-1: #d74f4f;
+  --ds-stripe-2: #a7c958;
+  --ds-stripe-3: #6a984d;
+  --ds-stripe-4: #386640;
+  --ds-stripe-5: #1b52c0;
+  --ds-stripe-6: #3767a9;
+  --ds-stripe-7: #66a3d9;
+  --ds-stripe-8: #a0daf5;
+  --ds-stripe-9: #593bb2;
+  --ds-stripe-10: #7e6bfe;
+  --ds-stripe-11: #b8b0fe;
+
+  /* Colores de cada eje (franja con iconos del header) */
+  --ds-eje-1: #bc484a;
+  --ds-eje-2: #a5c95a;
+  --ds-eje-3: #6b984e;
+  --ds-eje-4: #212651;
+  --ds-eje-5: #1278b8;
+  --ds-eje-6: #14b4d7;
+  --ds-eje-7: #97d4e5;
+  --ds-eje-8: #386742;
+  --ds-eje-9: #524596;
+  --ds-eje-10: #6767ad;
+  --ds-eje-11: #b3add6;
+
+  /* Alto total del header sticky (barra + franja de ejes); usar para sticky top y scroll-margin-top */
+  --header-h: 100px;
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --header-h: 112px;
+  }
 }
 
 html {
@@ -100,6 +158,13 @@ body {
   border: 1px solid color-mix(in oklch, var(--border) 86%, white);
   background: linear-gradient(180deg, color-mix(in oklch, white 98%, var(--secondary) 2%), white 70%);
   box-shadow: 0 8px 24px -20px oklch(0.2 0.03 250 / 0.3);
+}
+
+/* Foco de los segmentos de eje: blanco + halo navy, visible sobre cualquier color de eje */
+.eje-tab:focus-visible {
+  outline: 3px solid var(--ds-white);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px color-mix(in srgb, var(--ds-navy-900) 90%, transparent);
 }
 
 .skip-link {

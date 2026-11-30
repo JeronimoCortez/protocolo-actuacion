@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, EllipsisVertical, MonitorDown, Share, SquarePlus, X } from "lucide-react";
+import { CircleCheck, Download, EllipsisVertical, MonitorDown, Share, SquarePlus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -161,6 +161,10 @@ function InstructionsModal({ platform, onClose }) {
   );
 }
 
+// Header: 44px de alto; solo icono (44×44) por debajo de xl, icono + texto desde xl.
+const HEADER_BASE_STYLES =
+  "inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-base font-semibold xl:w-auto xl:pl-[14px] xl:pr-4";
+
 export default function InstallAppButton({ variant = "header", className = "" }) {
   const [mounted, setMounted] = useState(false);
   const [installed, setInstalled] = useState(false);
@@ -182,8 +186,24 @@ export default function InstallAppButton({ variant = "header", className = "" })
     return () => listeners.delete(listener);
   }, []);
 
-  // Evita diferencias de hidratación y oculta el botón si ya se abre como app instalada.
-  if (!mounted || installed) return null;
+  // Evita diferencias de hidratación.
+  if (!mounted) return null;
+
+  // Ya instalada: el header lo informa; en la home el botón se oculta.
+  if (installed) {
+    if (variant !== "header") return null;
+    return (
+      <span
+        role="status"
+        aria-label="App instalada"
+        title="App instalada"
+        className={`${HEADER_BASE_STYLES} bg-ds-green-100 text-ds-green-700 ${className}`.trim()}
+      >
+        <CircleCheck className="h-6 w-6 shrink-0 fill-ds-green-700 stroke-ds-green-100" aria-hidden="true" />
+        <span className="sr-only xl:not-sr-only">App instalada</span>
+      </span>
+    );
+  }
 
   const handleClick = async () => {
     if (deferredPrompt) {
@@ -203,14 +223,14 @@ export default function InstallAppButton({ variant = "header", className = "" })
   const styles =
     variant === "home"
       ? "flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[var(--primary)] bg-white px-4 py-3 text-sm font-semibold text-[var(--primary)] shadow-sm transition hover:bg-[oklch(0.97_0.01_250)]"
-      : "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--secondary)] px-3 py-1.5 text-sm font-medium text-[var(--heading)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]";
+      : `${HEADER_BASE_STYLES} bg-ds-navy-900 text-white transition-colors hover:bg-ds-navy-800 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[0.5px] focus-visible:outline-ds-blue-600`;
 
   return (
     <>
       <button type="button" onClick={handleClick} aria-label={label} title={label} className={`${styles} ${className}`.trim()}>
-        <Download className={variant === "home" ? "h-5 w-5" : "h-4 w-4"} aria-hidden="true" />
-        {/* En el header el texto se oculta en anchos intermedios para no romper la barra */}
-        <span className={variant === "home" ? "" : "hidden xl:inline"}>{label}</span>
+        <Download className={variant === "home" ? "h-5 w-5" : "h-6 w-6 shrink-0"} aria-hidden="true" />
+        {/* En el header, por debajo de xl el botón es solo icono y el texto queda para lectores de pantalla */}
+        <span className={variant === "home" ? "" : "sr-only xl:not-sr-only"}>{label}</span>
       </button>
       {isModalOpen ? <InstructionsModal platform={platform} onClose={closeModal} /> : null}
     </>

@@ -1,56 +1,63 @@
 import { ArrowRightIcon } from "./icons";
-import { PALABRA_COLORS, PalabraIcon } from "./brandIcons";
 
-const cardStyles = {
+// "Actuar" (red) va en rojo claro; "Comprender" (yellow) y "Recursos" (green) comparten la variante navy.
+// --accent es el color del borde en hover y --accent-strong el de la flecha.
+const VARIANTS = {
   red: {
-    container:
-      "border-[oklch(0.88_0.05_25)] bg-[oklch(0.97_0.01_25)] hover:-translate-y-0.5 hover:border-[oklch(0.7_0.15_25)] hover:shadow-action-red",
-    label: "text-[oklch(0.55_0.22_25)]",
+    container: "border-ds-red-100 bg-ds-red-50",
+    divider: "bg-ds-red-100",
+    letter: "text-ds-red-600",
+    label: "text-ds-red-700",
+    accent: { "--accent": "var(--ds-red-600)", "--accent-strong": "var(--ds-red-700)" },
   },
-  yellow: {
-    container:
-      "border-[oklch(0.9_0.06_80)] bg-[oklch(0.98_0.02_85)] hover:-translate-y-0.5 hover:border-[oklch(0.8_0.15_75)] hover:shadow-action-yellow",
-    label: "text-[oklch(0.6_0.14_70)]",
-  },
-  green: {
-    container:
-      "border-[oklch(0.88_0.05_150)] bg-[oklch(0.97_0.01_150)] hover:-translate-y-0.5 hover:border-[oklch(0.6_0.12_150)] hover:shadow-action-green",
-    label: "text-[oklch(0.45_0.18_150)]",
+  navy: {
+    container: "border-ds-n-200 bg-ds-navy-100",
+    divider: "bg-ds-n-200",
+    letter: "text-ds-navy-900",
+    label: "text-ds-navy-900",
+    accent: { "--accent": "var(--ds-navy-900)", "--accent-strong": "var(--ds-navy-900)" },
   },
 };
 
-export default function ActionCard({ card }) {
-  const styles = cardStyles[card.color];
+export default function ActionCard({ card, className = "" }) {
+  const styles = card.color === "red" ? VARIANTS.red : VARIANTS.navy;
+  const letter = card.icon || card.title?.charAt(0);
 
+  // Paddings con 1px menos para compensar el borde: divisor a 62/104px y textos a 82/132px del borde de la tarjeta
   return (
     <a
       href={card.link}
       type="button"
-      className={`group relative flex items-center gap-5 overflow-hidden rounded-2xl border-2 p-6 text-left transition duration-200 ${styles.container} ${
+      style={styles.accent}
+      className={`group flex min-h-[107px] items-center rounded-lg border pl-[7px] pr-[15px] text-left transition-[border-color,box-shadow] duration-150 hover:border-[color:var(--accent)] hover:shadow-ds-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[0.5px] focus-visible:outline-ds-blue-600 md:min-h-[127px] md:pl-[23px] md:pr-[23px] ${styles.container} ${
         card.disabled ? "cursor-not-allowed opacity-90" : "cursor-pointer"
-      }`}
+      } ${className}`.trim()}
     >
-      {card.icon && PALABRA_COLORS[card.icon] ? (
-        <PalabraIcon letra={card.icon} className="h-14 w-14" />
-      ) : (
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-slate-700">
-          <ArrowRightIcon className="h-6 w-6 text-white" />
-        </span>
-      )}
-      <span>
-        <span
-          className={`label-text mb-1 block ${styles.label}`}
-        >
+      <span
+        aria-hidden="true"
+        className={`w-11 shrink-0 text-center text-[60px] font-bold leading-none md:w-14 md:text-[76px] ${styles.letter}`}
+      >
+        {letter}
+      </span>
+      <span
+        aria-hidden="true"
+        className={`ml-[10px] mr-[19px] h-[68px] w-px shrink-0 md:ml-6 md:mr-[27px] md:h-20 ${styles.divider}`}
+      />
+      <span className="min-w-0 flex-1">
+        <span className={`block text-[13px] font-bold uppercase leading-4 tracking-[1.4px] ${styles.label}`}>
           {card.label}
         </span>
-        <span className="card-title mb-0.5 block text-lg italic">
+        <span className="mt-1 block text-[22px] font-bold leading-7 text-ds-n-900 md:text-[24px] md:leading-[30px]">
           {card.title}
         </span>
-        <span className="supporting-copy block">
+        <span className="block text-base leading-[22px] text-ds-n-600 md:text-[17px] md:leading-6">
           {card.description}
         </span>
       </span>
-      <ArrowRightIcon className="ml-auto h-5 w-5 opacity-40 transition group-hover:translate-x-1 group-hover:opacity-100" />
+      <ArrowRightIcon
+        aria-hidden="true"
+        className="ml-3 h-6 w-6 shrink-0 text-ds-n-600 transition-colors duration-150 group-hover:text-[color:var(--accent-strong)]"
+      />
     </a>
   );
 }

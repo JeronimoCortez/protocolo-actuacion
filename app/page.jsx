@@ -10,7 +10,7 @@ export default function HomePage() {
 
       <Header navItems={navItems} />
 
-      <main id="main">
+      <main id="main" className="bg-ds-navy-50">
         <HeroSection />
         <ActionsSection actionCards={actionCards} contacts={contacts} />
       </main>

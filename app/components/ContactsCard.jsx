@@ -1,40 +1,41 @@
-import { ArrowRightIcon, DeviceIcon, HouseIcon, MedicalIcon, PhoneIcon } from "./icons";
+import { PhoneIcon } from "./icons";
 
-function ContactIcon({ icon, stroke }) {
-  const iconProps = { className: "h-[18px] w-[18px]", style: { color: stroke } };
-
-  if (icon === "medical") return <MedicalIcon {...iconProps} />;
-  if (icon === "device") return <DeviceIcon {...iconProps} />;
-  if (icon === "house") return <HouseIcon {...iconProps} />;
-  return <PhoneIcon {...iconProps} />;
-}
+// Color de acento de cada contacto (campo accent en data/home.js)
+const ACCENT_COLORS = {
+  blue: "var(--ds-blue-600)",
+  red: "var(--ds-red-600)",
+  navy: "var(--ds-navy-900)",
+};
 
 export default function ContactsCard({ contacts }) {
   return (
-    <section className="surface-card rounded-[1.25rem] border border-[var(--border)] bg-[var(--card)] p-6" aria-labelledby="contacts-heading">
-      <h2 id="contacts-heading" className="card-title mb-4 flex items-center gap-2">
-        <PhoneIcon className="h-4 w-4 text-[oklch(0.55_0.22_25)]" />
+    <section className="mt-10" aria-labelledby="contacts-heading">
+      <h2 id="contacts-heading" className="mb-5 text-[22px] font-bold leading-7 tracking-normal text-ds-navy-900 md:text-[24px] md:leading-[30px]">
         Contactos de Emergencia
       </h2>
 
-      <div className="lg:grid lg:grid-flow-col lg:auto-cols-fr lg:gap-3">
-        {contacts.map((contact, index) => (
-          <div key={contact.name}>
-            <a
-              href={`tel:${contact.number}`}
-              className="flex cursor-pointer items-center gap-3.5 rounded-[0.6rem] p-3 transition hover:bg-[var(--secondary)] lg:h-full lg:border lg:border-[var(--border)] lg:bg-[var(--secondary)] lg:hover:bg-[oklch(0.94_0.015_250)]"
-            >
-              <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg ${contact.iconBg}`}>
-                <ContactIcon icon={contact.icon} stroke={contact.iconStroke} />
+      {/* 3 columnas solo desde xl: por debajo la etiqueta y el botón Llamar no entran en una fila */}
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3 xl:gap-10">
+        {contacts.map((contact) => (
+          <a
+            key={contact.name}
+            href={`tel:${contact.number}`}
+            aria-label={`Llamar a ${contact.name} al ${contact.number}`}
+            style={{ "--accent": ACCENT_COLORS[contact.accent] ?? ACCENT_COLORS.navy }}
+            className="relative flex flex-col overflow-hidden rounded-lg border border-ds-n-200 bg-white py-4 pl-7 pr-4 shadow-ds-card-sm transition-[border-color,box-shadow] duration-150 hover:border-[color:var(--accent)] hover:shadow-ds-hover focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[0.5px] focus-visible:outline-ds-blue-600 md:min-h-24 md:flex-row md:items-center md:justify-between md:gap-4"
+          >
+            <span className="absolute inset-y-0 left-0 w-1 bg-[color:var(--accent)]" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-[13px] font-bold uppercase leading-4 tracking-[1.4px] text-[color:var(--accent)]">
+                {contact.name}
               </span>
-              <span>
-                <span className="block text-sm font-semibold text-[var(--heading)]">{contact.name}</span>
-                <span className="block text-xs text-[var(--text-soft)]">{contact.number}</span>
-              </span>
-              <ArrowRightIcon className="ml-auto h-4 w-4 text-[var(--muted-foreground)]" />
-            </a>
-            {index < contacts.length - 1 && <div className="my-2 h-px bg-[var(--border)] lg:hidden" />}
-          </div>
+              <span className="mt-1 block text-[32px] font-bold leading-none text-ds-n-900">{contact.number}</span>
+            </span>
+            <span className="mt-3 flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-[color:var(--accent)] text-base font-semibold text-white md:mt-0 md:w-[92px]">
+              <PhoneIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+              Llamar
+            </span>
+          </a>
         ))}
       </div>
     </section>

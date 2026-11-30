@@ -45,6 +45,7 @@ export const contacts = [
     icon: "phone",
     iconBg: "bg-[oklch(0.97_0.01_25)]",
     iconStroke: "oklch(0.55 0.22 25)",
+    accent: "blue",
   },
   {
     name: "Emergencia Médica",
@@ -52,6 +53,7 @@ export const contacts = [
     icon: "medical",
     iconBg: "bg-[oklch(0.97_0.01_150)]",
     iconStroke: "oklch(0.45 0.18 150)",
+    accent: "red",
   },
   {
     name: "DAE Central",
@@ -59,6 +61,7 @@ export const contacts = [
     icon: "device",
     iconBg: "bg-[oklch(0.95_0.01_250)]",
     iconStroke: "var(--primary)",
+    accent: "navy",
   },
 ];
 
