@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Phone, X } from "lucide-react";
 import { quickAccess as defaultQuickAccess } from "../data/home";
-import BackToTopButton from "./BackToTopButton";
 import CallConfirmDialog from "./CallConfirmDialog";
 import QuickAccessPanel, { QUICK_ACCESS_PANEL_ID } from "./QuickAccessPanel";
 
@@ -112,10 +111,8 @@ export default function FloatingEmergencyFab({ quickAccess = defaultQuickAccess 
         <CallConfirmDialog item={confirmationItem} onCancel={closeConfirmation} onCall={handleCall} />
       ) : null}
 
-      {/* Columna fija: Volver arriba encima del FAB, separados 12px */}
+      {/* Columna fija del FAB de emergencia */}
       <div className="pointer-events-none fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-3 md:bottom-8 md:right-8">
-        <BackToTopButton hidden={panelOpen} />
-
         {/* Halo estático (::before) a 5px del botón; se oculta al presionar, con foco y con el panel abierto */}
         <button
           ref={fabRef}

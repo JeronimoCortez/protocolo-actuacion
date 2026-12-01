@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Header from "../components/Header";
 import { navItems } from "../data/home";
@@ -18,6 +18,14 @@ import ejeUno from "../data/ejes/ejeUno.json";
 import introduccion from "../data/ejes/introduccion.json";
 import FloatingEmergencyFab from "../components/FloatingEmergencyFab";
 import ProtocolStepsPdfActions from "../components/ProtocolStepsPdfActions";
+import Link from "next/link";
+import { CalendarCheck, Check, ChevronDown, ChevronRight, Download, House, Info, ListChecks, Lock, PhoneCall, Scale, ShieldCheck } from "lucide-react";
+import EjeBanner from "../components/protocolos/EjeBanner";
+import EjeSelector from "../components/protocolos/EjeSelector";
+import { RoadmapCard, RoadmapCompact } from "../components/protocolos/RoadmapCard";
+import StepsSummaryModal from "../components/protocolos/StepsSummaryModal";
+import TitleSelector from "../components/protocolos/TitleSelector";
+import { getEjeTheme } from "../components/protocolos/ejeTheme";
 import { EjeIcon, SECTION_COLORS, SectionIcon, getEjeBrand } from "../components/brandIcons";
 import {
   buildSearchKeywords,
@@ -337,7 +345,7 @@ function getSelectedStepCondition(stepConditions, stepConditionPath, conditionSe
   return selectedCondition ? { condition: selectedCondition, index: resolvedIndex } : null;
 }
 
-function buildProtocolPdfBlocks(node, path, conditionSelections, title = null, depth = 0) {
+function buildProtocolPdfBlocks(node, path, conditionSelections, completedSteps = {}, title = null, depth = 0) {
   if (!isObject(node)) return [];
 
   const blocks = [];
@@ -367,6 +375,8 @@ function buildProtocolPdfBlocks(node, path, conditionSelections, title = null, d
       blocks.push({
         type: "step",
         stepLabel: `Paso ${step.paso}`,
+        // Mismo id que usa completedSteps en pantalla
+        completed: Boolean(completedSteps?.[stepId]),
         description: step.descripcion ?? "",
         note: step.nota ?? "",
         actions: Array.isArray(step.acciones) ? step.acciones.map((action) => String(action)) : [],
@@ -396,6 +406,7 @@ function buildProtocolPdfBlocks(node, path, conditionSelections, title = null, d
         conditionObject,
         `${path}/condicion`,
         conditionSelections,
+        completedSteps,
         conditionObject.condicion ? `Condicion: ${conditionObject.condicion}` : "Condicion",
         depth + 1
       )
@@ -408,6 +419,7 @@ function buildProtocolPdfBlocks(node, path, conditionSelections, title = null, d
         condition,
         `${path}/condiciones/${index}`,
         conditionSelections,
+        completedSteps,
         getConditionTitle(condition, index),
         depth + 1
       )
@@ -420,6 +432,7 @@ function buildProtocolPdfBlocks(node, path, conditionSelections, title = null, d
         action,
         `${path}/acciones/${index}`,
         conditionSelections,
+        completedSteps,
         action.condicion ?? action.descripcion ?? action.titulo ?? `Accion ${index + 1}`,
         depth + 1
       )
@@ -428,91 +441,112 @@ function buildProtocolPdfBlocks(node, path, conditionSelections, title = null, d
 
   extractChildren(node).forEach((child, index) => {
     blocks.push(
-      ...buildProtocolPdfBlocks(child.value, `${path}/${child.label}/${index}`, conditionSelections, buildCategoryTitle(child), depth + 1)
+      ...buildProtocolPdfBlocks(
+        child.value,
+        `${path}/${child.label}/${index}`,
+        conditionSelections,
+        completedSteps,
+        buildCategoryTitle(child),
+        depth + 1
+      )
     );
   });
 
   return blocks;
 }
 
-function getPanelThemeClasses(theme = "emerald") {
-  if (theme === "rose") {
-    return {
-      accent: SECTION_COLORS.red,
-      container: "border-rose-300 bg-rose-50",
-      title: "text-rose-900",
-      indicator: "border-rose-300 bg-white text-rose-700",
-      bodyText: "text-rose-900",
-    };
-  }
+const PANEL_THEMES = {
+  emerald: {
+    numbered: true,
+    container: "border-ds-green-600 bg-ds-green-100",
+    title: "text-ds-green-800",
+    chevron: "border-ds-green-700 text-ds-green-800",
+    badge: "bg-ds-green-800 text-white",
+    more: "border-ds-green-700 text-ds-green-800 hover:bg-white",
+    focus: "focus-visible:shadow-[inset_0_0_0_3px_var(--ds-blue-600)]",
+  },
+  rose: {
+    numbered: false,
+    container: "border-ds-red-200 border-l-[5px] border-l-ds-red-600 bg-ds-red-50",
+    title: "text-ds-red-900",
+    chevron: "border-ds-red-600 text-ds-red-800",
+    bullet: "bg-ds-red-600",
+    focus: "focus-visible:shadow-[inset_0_0_0_3px_var(--ds-blue-600)]",
+  },
+  sky: {
+    numbered: false,
+    container: "border-ds-n-300 bg-ds-navy-100",
+    title: "text-ds-navy-900",
+    chevron: "border-ds-navy-900 text-ds-navy-900",
+    bullet: "bg-ds-navy-900",
+    focus: "focus-visible:shadow-[inset_0_0_0_3px_var(--ds-blue-600)]",
+  },
+};
 
-  if (theme === "sky") {
-    return {
-      accent: SECTION_COLORS.cyan,
-      container: "border-sky-200 bg-sky-50",
-      title: "text-sky-900",
-      indicator: "border-sky-300 bg-white text-sky-700",
-      bodyText: "text-sky-900",
-    };
-  }
-
-  return {
-    accent: null,
-    container: "border-emerald-200 bg-emerald-50",
-    title: "text-emerald-900",
-    indicator: "border-emerald-300 bg-white text-emerald-700",
-    bodyText: "text-emerald-900",
-  };
-}
+const PANEL_COLLAPSED_ITEMS = 3;
 
 function PreventiveActionsPanel({ title, intro, items, defaultOpen = false, wrapperClassName = "", theme = "emerald", icon = null }) {
-  if (!intro && !items?.length) return null;
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  const themeClasses = getPanelThemeClasses(theme);
-
-  const handleTogglePanel = (event) => {
-    const interactiveTarget = event.target.closest("a, button, input, select, textarea");
-    if (interactiveTarget) return;
-    setIsOpen((previous) => !previous);
-  };
+  const [showAll, setShowAll] = useState(false);
+  const bodyId = useId();
+  if (!intro && !items?.length) return null;
+  const themeClasses = PANEL_THEMES[theme] ?? PANEL_THEMES.emerald;
+  const list = items ?? [];
+  const canCollapse = themeClasses.numbered && list.length > PANEL_COLLAPSED_ITEMS;
+  const visibleItems = canCollapse && !showAll ? list.slice(0, PANEL_COLLAPSED_ITEMS) : list;
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={handleTogglePanel}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        setIsOpen((previous) => !previous);
-      }}
-      className={`group cursor-pointer rounded-xl border p-3 shadow-sm ${themeClasses.container} ${wrapperClassName}`.trim()}
-      style={themeClasses.accent ? { borderLeftColor: themeClasses.accent, borderLeftWidth: 6 } : undefined}
-    >
-      <div className={`flex items-center justify-between gap-3 text-sm font-semibold tracking-tight ${themeClasses.title}`}>
-        <span className="flex items-center gap-2">
-          {icon ? <SectionIcon type={icon} className="h-7 w-7" /> : null}
-          {title}
+    <div className={`overflow-hidden rounded-lg border-[1.5px] ${themeClasses.container} ${wrapperClassName}`.trim()}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((previous) => !previous)}
+        aria-expanded={isOpen}
+        aria-controls={bodyId}
+        className={`flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[color-mix(in_srgb,white_40%,transparent)] focus-visible:outline-none md:px-5 ${themeClasses.focus} ${themeClasses.title}`}
+      >
+        {icon ? <SectionIcon type={icon} className="h-9 w-9" /> : null}
+        <span className="min-w-0 flex-1 text-base font-bold leading-6 md:text-lg">{title}</span>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] bg-white ${themeClasses.chevron}`}>
+          <ChevronDown
+            size={20}
+            strokeWidth={2}
+            aria-hidden="true"
+            className={`transition-transform duration-150 motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
+          />
         </span>
-        <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full border transition ${themeClasses.indicator} ${isOpen ? "rotate-180" : ""}`}>
-          <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-            <path
-              fillRule="evenodd"
-              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.51a.75.75 0 01-1.08 0l-4.25-4.51a.75.75 0 01.02-1.06z"
-              clipRule="evenodd"
-            />
-          </svg>
-        </span>
-      </div>
+      </button>
       {isOpen ? (
-        <div className="mt-3 space-y-2">
-          {intro ? <p className={`control-text ${themeClasses.bodyText}`}>{intro}</p> : null}
-          {items?.length ? (
-            <ul className={`control-text list-disc space-y-2 pl-5 ${themeClasses.bodyText}`}>
-              {items.map((item, index) => (
-                <li key={index}>{item?.descripcion ?? String(item)}</li>
+        <div id={bodyId} className="space-y-4 px-4 pb-5 md:px-5">
+          {intro ? <p className="text-base leading-6 text-ds-n-900">{intro}</p> : null}
+          {visibleItems.length ? (
+            <ol className="list-none space-y-4">
+              {visibleItems.map((item, index) => (
+                <li key={index} className="flex items-start gap-3 text-base leading-6 text-ds-n-900">
+                  {themeClasses.numbered ? (
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${themeClasses.badge}`}
+                    >
+                      {index + 1}
+                    </span>
+                  ) : (
+                    <span aria-hidden="true" className={`mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full ${themeClasses.bullet}`} />
+                  )}
+                  <span className="min-w-0">{item?.descripcion ?? String(item)}</span>
+                </li>
               ))}
-            </ul>
+            </ol>
+          ) : null}
+          {canCollapse ? (
+            <button
+              type="button"
+              onClick={() => setShowAll((previous) => !previous)}
+              aria-expanded={showAll}
+              className={`inline-flex h-10 items-center gap-1.5 rounded-md border-[1.5px] bg-white px-3.5 text-sm font-bold focus-visible:shadow-ds-focus focus-visible:outline-none ${themeClasses.more}`}
+            >
+              {showAll ? "Ver menos" : `Ver las ${list.length} acciones`}
+              <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className={showAll ? "rotate-180" : ""} />
+            </button>
           ) : null}
         </div>
       ) : null}
@@ -520,72 +554,203 @@ function PreventiveActionsPanel({ title, intro, items, defaultOpen = false, wrap
   );
 }
 
-function ProtocolIntroduction({ data }) {
+// Frases del texto de introducción que se resaltan (con o sin coma/punto final)
+const INTRO_HIGHLIGHT_PATTERN = /(Ley 9054,?|48 horas hábiles\.?)/;
+
+const INTRO_KEY_FACTS = [
+  {
+    id: "ley",
+    Icon: Scale,
+    title: "Ley 9054",
+    text: "Ampara y protege a quien activa el protocolo.",
+    className: "border-l-4 border-ds-navy-900 bg-ds-navy-100",
+    chipClassName: "bg-ds-navy-100",
+  },
+  {
+    id: "plazo",
+    Icon: CalendarCheck,
+    title: "48 horas hábiles",
+    text: "Plazo máximo para registrar cada activación en el GEI.",
+    className: "bg-ds-amber-400",
+    chipClassName: "bg-ds-amber-400",
+  },
+];
+
+// Parte el texto con la regex (grupo de captura): las posiciones impares son las frases a resaltar
+function renderIntroHighlights(text) {
+  return String(text)
+    .split(INTRO_HIGHLIGHT_PATTERN)
+    .map((part, index) =>
+      index % 2 === 1 ? (
+        <mark
+          key={index}
+          className="rounded-[3px] bg-ds-amber-100 px-[3px] font-bold text-ds-navy-900 [-webkit-box-decoration-break:clone] [box-decoration-break:clone]"
+        >
+          {part}
+        </mark>
+      ) : (
+        part
+      )
+    );
+}
+
+function ProtocolIntroduction({ data, collapsed = false, onToggleCollapsed }) {
   const [isOpen911, setIsOpen911] = useState(false);
   if (!isObject(data)) return null;
 
   const paragraphs = toArray(data.parrafos).filter(Boolean);
   const orientations = isObject(data.orientaciones_911) ? data.orientaciones_911 : null;
   const cases = toArray(orientations?.casos).filter(isObject);
-  const themeClasses = getPanelThemeClasses("sky");
 
   return (
-    <section className="surface-card space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      {data.titulo ? (
-        <h2 className="section-title flex items-center gap-3 text-lg">
-          <SectionIcon type="presentacion" className="h-9 w-9" />
-          {data.titulo}
-        </h2>
-      ) : null}
+    <div>
+      {/* Sube sobre la banda azul del encabezado. Plegada: fila compacta con chips; el botón es siempre el mismo nodo para no perder el foco */}
+      <section
+        id="protocolo-introduccion"
+        className={`relative z-10 -mt-3.5 rounded-lg border border-ds-n-200 bg-white p-5 shadow-ds-card md:-mt-10 ${collapsed ? "md:px-8 md:py-4" : "md:p-8"}`}
+      >
+        <div className={collapsed ? "flex flex-wrap items-center gap-x-6 gap-y-4" : "flex items-center justify-between gap-4"}>
+          {data.titulo ? (
+            <h2
+              className={`flex min-w-0 items-center text-ds-navy-900 ${
+                collapsed
+                  ? "flex-1 gap-2.5 text-lg font-semibold leading-7 md:flex-none"
+                  : "gap-[14px] text-lg font-bold leading-7 md:text-xl md:leading-7"
+              }`}
+            >
+              <img
+                src="/icons/icon-192.png"
+                alt=""
+                aria-hidden="true"
+                className={`shrink-0 rounded-md ${collapsed ? "h-8 w-8" : "h-10 w-10 md:h-11 md:w-11"}`}
+              />
+              {data.titulo}
+            </h2>
+          ) : null}
 
-      {paragraphs.map((paragraph, index) => (
-        <p key={`intro-${index}`} className="control-text text-slate-700">
-          {paragraph}
-        </p>
-      ))}
+          {collapsed ? (
+            <ul className="order-last flex w-full list-none gap-2 md:order-none md:w-auto">
+              {INTRO_KEY_FACTS.map(({ id, title, chipClassName }) => (
+                <li key={id} className={`inline-flex h-7 items-center rounded-md px-2.5 text-sm font-semibold leading-5 text-ds-navy-900 ${chipClassName}`}>
+                  {title}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-expanded={!collapsed}
+            aria-controls="protocolo-introduccion"
+            aria-label={collapsed ? "Mostrar introducción" : "Ocultar introducción"}
+            className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-ds-n-200 bg-white text-ds-navy-900 transition-colors duration-150 hover:bg-ds-navy-50 focus-visible:shadow-ds-focus focus-visible:outline-none motion-reduce:transition-none"
+          >
+            <ChevronDown
+              size={20}
+              strokeWidth={2}
+              aria-hidden="true"
+              className={`transition-transform duration-150 motion-reduce:transition-none ${collapsed ? "" : "rotate-180"}`}
+            />
+          </button>
+        </div>
+
+        {!collapsed ? (
+          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_516px] xl:items-center xl:gap-8">
+            <div className="space-y-[18px]">
+              {paragraphs.map((paragraph, index) => (
+                <p key={`intro-${index}`} className="text-base leading-[25px] text-ds-n-900 md:text-[17px] md:leading-7">
+                  {renderIntroHighlights(paragraph)}
+                </p>
+              ))}
+            </div>
+
+            {/* Datos clave: informativos, sin interacción */}
+            <div className="flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-4 xl:flex xl:flex-col">
+              {INTRO_KEY_FACTS.map(({ id, Icon, title, text, className }) => (
+                <div key={id} className={`flex min-h-24 items-center gap-4 rounded-lg px-5 py-3.5 text-ds-navy-900 md:p-5 xl:min-h-[141px] xl:flex-1 ${className}`}>
+                  <Icon className="h-7 w-7 shrink-0 md:h-8 md:w-8" strokeWidth={2} aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-[22px] font-bold leading-7 text-ds-navy-900 md:text-[26px] md:leading-8">{title}</p>
+                    <p className="text-sm leading-5 text-ds-navy-900 md:text-base md:leading-6">{text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
 
       {orientations ? (
-        <div className={`rounded-xl border p-3 shadow-sm ${themeClasses.container}`}>
+        <div className="mt-[17px] overflow-hidden rounded-lg border-[1.5px] border-l-[5px] border-ds-red-100 border-l-ds-red-600 bg-ds-red-50 md:mt-[26px]">
           <button
             type="button"
             onClick={() => setIsOpen911((previous) => !previous)}
             aria-expanded={isOpen911}
-            className={`flex w-full items-center justify-between gap-3 text-left text-sm font-semibold tracking-tight ${themeClasses.title}`}
+            aria-controls="orientaciones-911"
+            className="flex w-full items-center gap-4 py-6 pl-[11px] pr-4 text-left md:pl-[23px] md:pr-6 transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ds-red-100)_50%,transparent)] focus-visible:shadow-[inset_0_0_0_3px_var(--ds-blue-600),inset_0_0_0_5px_var(--ds-white)] focus-visible:outline-none motion-reduce:transition-none md:min-h-[97px]"
           >
-            <span>{orientations.descripcion ?? "Orientaciones para comunicarse con el 911"}</span>
-            <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition ${themeClasses.indicator} ${isOpen911 ? "rotate-180" : ""}`}>
-              <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-                <path
-                  fillRule="evenodd"
-                  d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.51a.75.75 0 01-1.08 0l-4.25-4.51a.75.75 0 01.02-1.06z"
-                  clipRule="evenodd"
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ds-red-600 text-white">
+              <PhoneCall size={24} strokeWidth={2} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12px] font-bold uppercase leading-4 tracking-[0.04em] text-ds-red-800">Información crítica</span>
+              <span className="mt-1 block text-base font-semibold leading-6 text-ds-n-900 md:text-[17px] md:leading-[26px]">
+                {orientations.descripcion ?? "Orientaciones para comunicarse con el 911"}
+              </span>
+            </span>
+            <span className="flex shrink-0 items-center gap-[30px]">
+              <span
+                aria-hidden="true"
+                className="hidden h-[30px] w-[60px] items-center justify-center rounded bg-ds-red-600 text-lg font-bold leading-none text-white md:flex"
+              >
+                911
+              </span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full border-[1.5px] border-ds-red-600 bg-white text-ds-navy-900">
+                <ChevronDown
+                  size={20}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`transition-transform duration-150 motion-reduce:transition-none ${isOpen911 ? "rotate-180" : ""}`}
                 />
-              </svg>
+              </span>
             </span>
           </button>
+
           {isOpen911 ? (
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
-              {cases.map((item, index) => (
-                <article key={`911-${index}`} className="space-y-2 rounded-lg border border-sky-200 bg-white p-3">
-                  <p className="card-title text-sm">{item.titulo}</p>
-                  {item.indicacion ? <p className={`control-text ${themeClasses.bodyText}`}>{item.indicacion}</p> : null}
-                  {toArray(item.datos_a_brindar).length ? (
-                    <>
-                      <p className="control-text font-medium text-slate-800">Brindar la siguiente información:</p>
-                      <ul className={`control-text list-disc space-y-1 pl-5 ${themeClasses.bodyText}`}>
-                        {toArray(item.datos_a_brindar).map((dato, datoIndex) => (
-                          <li key={`911-${index}-${datoIndex}`}>{dato}</li>
-                        ))}
-                      </ul>
-                    </>
-                  ) : null}
-                </article>
-              ))}
+            <div id="orientaciones-911" className="grid gap-4 border-t border-ds-red-100 p-6 lg:grid-cols-2 lg:gap-5">
+              {cases.map((item, index) => {
+                const datos = toArray(item.datos_a_brindar);
+                return (
+                  <article key={`911-${index}`} className="rounded-lg border border-ds-n-200 bg-white p-5">
+                    <h3 className="text-lg font-bold leading-6 text-ds-navy-900">{item.titulo}</h3>
+                    {item.indicacion ? (
+                      <div className="mt-3 flex gap-2.5 rounded-md bg-ds-navy-100 p-3 text-ds-navy-900">
+                        <Info size={20} strokeWidth={2} aria-hidden="true" className="mt-0.5 shrink-0" />
+                        <p className="text-base font-medium leading-6 text-ds-navy-900">{item.indicacion}</p>
+                      </div>
+                    ) : null}
+                    {datos.length ? (
+                      <>
+                        <p className="mt-6 text-[13px] font-bold uppercase leading-4 tracking-[1.4px] text-ds-n-600">Datos a brindar</p>
+                        <ul className="mt-3 list-none space-y-2">
+                          {datos.map((dato, datoIndex) => (
+                            <li key={`911-${index}-${datoIndex}`} className="flex gap-3 text-base leading-6 text-ds-n-900">
+                              <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-ds-red-600" />
+                              <span className="min-w-0">{dato}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : null}
+                  </article>
+                );
+              })}
             </div>
           ) : null}
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
 
@@ -597,11 +762,11 @@ function StyledSelect({ id, value, onChange, children, disabled = false }) {
         value={value}
         onChange={onChange}
         disabled={disabled}
-        className="w-full appearance-none rounded-xl border border-slate-300 bg-gradient-to-b from-white to-slate-50 px-3 py-2.5 pr-10 text-sm font-medium tracking-tight text-slate-800 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:cursor-not-allowed disabled:bg-slate-100 [&>option]:bg-white [&>option]:py-2 [&>option]:text-sm [&>option]:font-medium [&>option]:text-slate-800 [&>option:checked]:bg-slate-900 [&>option:checked]:text-white"
+        className="h-12 w-full appearance-none rounded-lg border-[1.5px] border-ds-n-300 bg-white px-3 pr-10 text-base font-medium text-ds-n-900 outline-none transition focus-visible:border-ds-blue-600 focus-visible:shadow-ds-focus disabled:cursor-not-allowed disabled:bg-ds-navy-100"
       >
         {children}
       </select>
-      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500">
+      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-ds-navy-900">
         <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
           <path
             fillRule="evenodd"
@@ -614,9 +779,12 @@ function StyledSelect({ id, value, onChange, children, disabled = false }) {
   );
 }
 
+const EjeThemeContext = createContext(null);
+
 function ProtocolNode({
   node,
   title,
+  isRoot = false,
   path,
   stepIdsByGroup,
   stepOrderById,
@@ -625,6 +793,7 @@ function ProtocolNode({
   conditionSelections,
   onConditionSelection,
 }) {
+  const ejeTheme = useContext(EjeThemeContext) ?? getEjeTheme(null);
   if (!isObject(node)) return null;
 
   const actions = normalizePreventiveActions(node.acciones_preventivas ?? node.accionesPreventivas);
@@ -644,11 +813,11 @@ function ProtocolNode({
   const children = extractChildren(node);
 
   return (
-    <section className="surface-card space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
+    <section className={isRoot ? "space-y-6" : "space-y-4 rounded-lg border border-ds-n-200 bg-white p-4 md:p-6"}>
       {title ? (
         <header>
-          <h3 className="section-title text-lg">{title}</h3>
-          {node.nombre && title !== node.nombre ? <p className="supporting-copy mt-1">{node.nombre}</p> : null}
+          <h3 className={`${isRoot ? "text-xl leading-7 md:text-2xl md:leading-8" : "text-lg leading-6"} font-bold text-ds-navy-900`}>{title}</h3>
+          {node.nombre && title !== node.nombre ? <p className="mt-1 text-base leading-6 text-ds-n-700">{node.nombre}</p> : null}
         </header>
       ) : null}
 
@@ -661,16 +830,21 @@ function ProtocolNode({
 
       {stepGroups.map((group, groupIndex) => {
         const stepIds = stepIdsByGroup[group.id] ?? [];
+        const orderedIds = stepOrderById.__ordered ?? [];
         return (
-          <article key={`${group.id}-${groupIndex}`} className="space-y-3 rounded-xl border border-slate-200 p-3">
-            {group.title ? <p className="card-title text-sm">{group.title}</p> : null}
-            <div className="space-y-3">
+          <div key={`${group.id}-${groupIndex}`} className="space-y-3">
+            {group.title ? <h4 className="text-base font-bold leading-6 text-ds-navy-900">{group.title}</h4> : null}
+            <ol className="list-none space-y-4">
               {group.steps.map((step, stepIndex) => {
                 const stepId = stepIds[stepIndex];
                 const order = stepOrderById[stepId];
-                const previousId = order > 0 ? stepOrderById.__ordered[order - 1] : null;
+                const previousId = order > 0 ? orderedIds[order - 1] : null;
                 const isChecked = Boolean(completedSteps?.[stepId]);
                 const isEnabled = order === 0 || (previousId ? completedSteps?.[previousId] : false);
+                const state = isChecked ? "done" : isEnabled ? "current" : "locked";
+                const isLastOverall = order === orderedIds.length - 1;
+                const isLastInGroup = stepIndex === group.steps.length - 1;
+                const previousPaso = stepIndex > 0 ? group.steps[stepIndex - 1]?.paso : null;
                 const files = getFileRefsFromStep(step);
                 const stepConditions = Array.isArray(step.condiciones) ? step.condiciones.filter(isObject) : [];
                 const hasStepConditions = stepConditions.length > 0;
@@ -682,139 +856,206 @@ function ProtocolNode({
                   ? stepConditions[resolvedStepConditionIndex] ?? stepConditions[0]
                   : null;
 
+                const cardClassName =
+                  state === "current"
+                    ? "border-2 border-ds-navy-900 bg-white shadow-ds-card"
+                    : state === "done"
+                    ? "border border-ds-n-200 bg-white"
+                    : "border-[1.5px] border-dashed border-ds-n-300 bg-ds-navy-50";
+                const nodeStyle =
+                  state === "locked"
+                    ? { backgroundColor: "#fff", color: "var(--ds-navy-900)" }
+                    : { backgroundColor: ejeTheme.color, color: ejeTheme.on };
+                const nodeClassName = `absolute left-0 top-4 flex h-9 w-9 items-center justify-center rounded-full border-2 border-ds-navy-900 text-sm font-bold ${
+                  state === "current" ? "shadow-[0_0_0_3px_#fff,0_0_0_5px_var(--ds-navy-900)]" : ""
+                }`;
+                const nodeIcon =
+                  state === "done" ? (
+                    <Check size={18} strokeWidth={3} aria-hidden="true" />
+                  ) : state === "current" ? (
+                    <span aria-hidden="true">{step.paso}</span>
+                  ) : (
+                    <Lock size={16} strokeWidth={2} aria-hidden="true" />
+                  );
+
                 return (
-                  <div
-                    key={stepId ?? `${group.id}-fallback-${stepIndex}`}
-                    onClick={(event) => {
-                      const interactiveTarget = event.target.closest("a, button, input, select, textarea, label");
-                      if (interactiveTarget || !isEnabled || !stepId) return;
-                      onToggleStep(stepId);
-                    }}
-                    className={`rounded-xl border p-3 ${isEnabled ? "cursor-pointer border-slate-200 bg-white hover:border-slate-300" : "border-slate-200 bg-slate-50 opacity-75"}`}
-                  >
-                    <div className="flex items-start gap-3">
+                  <li key={stepId ?? `${group.id}-fallback-${stepIndex}`} className="relative pl-14 md:pl-16" aria-current={state === "current" ? "step" : undefined}>
+                    {!isLastInGroup ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-4 left-[16.5px] top-[52px] w-[3px] rounded-full"
+                        style={{ backgroundColor: isChecked ? ejeTheme.color : "var(--ds-n-300)" }}
+                      />
+                    ) : null}
+                    {state === "done" ? (
                       <button
                         type="button"
-                        disabled={!isEnabled}
                         onClick={() => onToggleStep(stepId)}
-                        aria-pressed={isChecked}
-                        aria-label={`Completar paso ${step.paso}`}
-                        className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition ${
-                          isChecked
-                            ? "border-slate-900 bg-slate-900 text-white"
-                            : isEnabled
-                            ? "border-slate-400 bg-white text-slate-700 hover:border-slate-700"
-                            : "border-slate-300 bg-slate-100 text-slate-400"
-                        }`}
+                        aria-label={`Paso ${step.paso} completado. Reabrir este paso y los siguientes`}
+                        title="Reabrir este paso"
+                        className={`${nodeClassName} focus-visible:shadow-ds-focus focus-visible:outline-none`}
+                        style={nodeStyle}
                       >
-                        {step.paso}
+                        {nodeIcon}
                       </button>
-                      <div className="flex-1 space-y-2">
-                        <p className="font-semibold text-slate-900">Paso {step.paso}</p>
-                        <p className="control-text">{step.descripcion}</p>
+                    ) : (
+                      <span className={nodeClassName} style={nodeStyle}>
+                        {nodeIcon}
+                      </span>
+                    )}
 
-                        {step.nota ? (
-                          <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900" style={{ borderLeftColor: SECTION_COLORS.yellow, borderLeftWidth: 6 }}>Nota: {step.nota}</p>
-                        ) : null}
+                    <div className={`rounded-lg p-4 md:p-5 ${cardClassName}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <h4 className="text-base font-bold leading-6 text-ds-navy-900">Paso {step.paso}</h4>
+                        {state === "done" ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-ds-green-100 px-2 py-0.5 text-xs font-bold leading-5 text-ds-green-800">
+                            <Check size={14} strokeWidth={3} aria-hidden="true" />
+                            Completado
+                          </span>
+                        ) : state === "current" ? (
+                          <span className="shrink-0 rounded-md bg-ds-navy-900 px-2.5 py-1 text-xs font-bold uppercase leading-4 tracking-[0.06em] text-white">
+                            Paso actual
+                          </span>
+                        ) : (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-ds-n-700 bg-white px-2 py-0.5 text-xs font-bold leading-5 text-ds-n-700">
+                            <Lock size={12} strokeWidth={2.5} aria-hidden="true" />
+                            Bloqueado
+                          </span>
+                        )}
+                      </div>
 
-                        {Array.isArray(step.acciones) && step.acciones.length ? (
-                          <div>
-                            <p className="label-text text-slate-500">Acciones</p>
-                            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                              {step.acciones.map((action, actionIndex) => (
-                                <li key={actionIndex}>{String(action)}</li>
+                      <p className={`mt-2 text-base leading-6 ${state === "locked" ? "text-ds-n-700" : "text-ds-n-900"}`}>{step.descripcion}</p>
+
+                      {state === "locked" ? (
+                        <p className="mt-3 flex items-center gap-2 text-xs font-medium leading-4 text-ds-n-700">
+                          <Lock size={14} strokeWidth={2} aria-hidden="true" />
+                          {previousPaso ? `Se desbloquea al completar el paso ${previousPaso}.` : "Se desbloquea al completar el paso anterior."}
+                        </p>
+                      ) : (
+                        <div className="mt-3 space-y-4">
+                          {step.nota ? (
+                            <p className="rounded-md border-l-[5px] border-ds-amber-400 bg-ds-amber-100 p-3 text-sm leading-5 text-ds-amber-800">
+                              <span className="font-bold">Nota: </span>
+                              {step.nota}
+                            </p>
+                          ) : null}
+
+                          {Array.isArray(step.acciones) && step.acciones.length ? (
+                            <div>
+                              <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-n-700">Acciones</p>
+                              <ul className="mt-2 list-none space-y-1.5">
+                                {step.acciones.map((action, actionIndex) => (
+                                  <li key={actionIndex} className="flex gap-3 text-base leading-6 text-ds-n-900">
+                                    <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-[2px]" style={{ backgroundColor: ejeTheme.color, boxShadow: "0 0 0 1px var(--ds-navy-900)" }} />
+                                    <span className="min-w-0">{String(action)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
+
+                          {hasStepConditions ? (
+                            <div className="space-y-2">
+                              <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-n-700">Condiciones</p>
+                              {stepConditions.length > 1 ? (
+                                <div className="flex flex-wrap gap-2">
+                                  {stepConditions.map((condition, conditionIndex) => {
+                                    const isActive =
+                                      (stepConditions[resolvedStepConditionIndex] ? resolvedStepConditionIndex : 0) === conditionIndex;
+                                    return (
+                                      <button
+                                        key={`${stepConditionPath}-option-${conditionIndex}`}
+                                        type="button"
+                                        aria-pressed={isActive}
+                                        onClick={() => onConditionSelection(stepConditionPath, String(conditionIndex))}
+                                        className={`min-h-10 rounded-md border-[1.5px] px-3 py-1.5 text-left text-sm font-bold focus-visible:shadow-ds-focus focus-visible:outline-none ${
+                                          isActive
+                                            ? "border-ds-navy-900 bg-ds-navy-900 text-white"
+                                            : "border-ds-n-300 bg-white text-ds-navy-900 hover:border-ds-navy-900"
+                                        }`}
+                                      >
+                                        {getConditionTitle(condition, conditionIndex)}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ) : null}
+                              {selectedStepCondition ? (
+                                <div className="rounded-md border border-ds-n-200 bg-ds-navy-50 p-3">
+                                  <p className="text-base font-bold leading-6 text-ds-navy-900">
+                                    {getConditionTitle(
+                                      selectedStepCondition,
+                                      stepConditions[resolvedStepConditionIndex] ? resolvedStepConditionIndex : 0
+                                    )}
+                                  </p>
+                                  {Array.isArray(selectedStepCondition.acciones) ? (
+                                    <ul className="mt-2 list-disc space-y-1 pl-5 text-base leading-6 text-ds-n-900">
+                                      {selectedStepCondition.acciones.map((action, index) => (
+                                        <li key={index}>{String(action)}</li>
+                                      ))}
+                                    </ul>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : null}
+
+                          {Array.isArray(step.criterios) && step.criterios.length ? (
+                            <div className="space-y-2">
+                              <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-n-700">Criterios especiales</p>
+                              {step.criterios.map((criterion, criterionIndex) => (
+                                <div key={criterionIndex} className="rounded-md border border-ds-n-200 bg-ds-navy-50 p-3">
+                                  <p className="text-base font-bold leading-6 text-ds-navy-900">{criterion.tipo ?? `Criterio ${criterionIndex + 1}`}</p>
+                                  <p className="text-base leading-6 text-ds-n-900">{criterion.descripcion}</p>
+                                </div>
                               ))}
-                            </ul>
-                          </div>
-                        ) : null}
+                            </div>
+                          ) : null}
 
-                        {hasStepConditions ? (
-                          <div className="space-y-2">
-                            <p className="label-text text-slate-500">Condiciones</p>
-                            {stepConditions.length > 1 ? (
+                          {files.length ? (
+                            <div className="space-y-2">
+                              <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-n-700">Archivos descargables</p>
                               <div className="flex flex-wrap gap-2">
-                                {stepConditions.map((condition, conditionIndex) => {
-                                  const isActive =
-                                    (stepConditions[resolvedStepConditionIndex] ? resolvedStepConditionIndex : 0) ===
-                                    conditionIndex;
+                                {files.map((fileRef, fileIndex) => {
+                                  const fileName = String(fileRef).split("/").filter(Boolean).pop();
                                   return (
-                                    <button
-                                      key={`${stepConditionPath}-option-${conditionIndex}`}
-                                      type="button"
-                                      aria-pressed={isActive}
-                                      onClick={() => onConditionSelection(stepConditionPath, String(conditionIndex))}
-                                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                                        isActive
-                                          ? "border-slate-900 bg-slate-900 text-white"
-                                          : "border-slate-300 bg-white text-slate-700 hover:border-slate-500 hover:bg-slate-50"
-                                      }`}
+                                    <a
+                                      key={`${fileRef}-${fileIndex}`}
+                                      className="inline-flex min-h-10 items-center gap-1.5 rounded-md border-2 border-ds-navy-900 px-3 py-1.5 text-sm font-bold text-ds-navy-900 hover:bg-ds-navy-100 focus-visible:shadow-ds-focus focus-visible:outline-none"
+                                      href={`/api/descargas?ref=${encodeURIComponent(fileRef)}`}
+                                      target="_blank"
+                                      rel="noreferrer"
                                     >
-                                      {getConditionTitle(condition, conditionIndex)}
-                                    </button>
+                                      <Download size={16} strokeWidth={2} aria-hidden="true" />
+                                      Descargar {fileName ?? `archivo ${fileIndex + 1}`}
+                                    </a>
                                   );
                                 })}
                               </div>
-                            ) : null}
-                            {selectedStepCondition ? (
-                              <div className="rounded-md border border-slate-200 bg-slate-50 p-2">
-                                <p className="card-title text-sm">
-                                  {getConditionTitle(
-                                    selectedStepCondition,
-                                    stepConditions[resolvedStepConditionIndex] ? resolvedStepConditionIndex : 0
-                                  )}
-                                </p>
-                                {Array.isArray(selectedStepCondition.acciones) ? (
-                                  <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                                    {selectedStepCondition.acciones.map((action, index) => (
-                                      <li key={index}>{String(action)}</li>
-                                    ))}
-                                  </ul>
-                                ) : null}
-                              </div>
-                            ) : null}
-                          </div>
-                        ) : null}
-
-                        {Array.isArray(step.criterios) && step.criterios.length ? (
-                          <div className="space-y-2">
-                            <p className="label-text text-slate-500">Criterios especiales</p>
-                            {step.criterios.map((criterion, criterionIndex) => (
-                              <div key={criterionIndex} className="rounded-md border border-slate-200 bg-slate-50 p-2">
-                                <p className="card-title text-sm">{criterion.tipo ?? `Criterio ${criterionIndex + 1}`}</p>
-                                <p className="control-text">{criterion.descripcion}</p>
-                              </div>
-                            ))}
-                          </div>
-                        ) : null}
-
-                        {files.length ? (
-                          <div className="space-y-1">
-                            <p className="label-text text-slate-500">Archivos descargables</p>
-                            <div className="flex flex-wrap gap-2">
-                              {files.map((fileRef, fileIndex) => {
-                                const fileName = String(fileRef).split("/").filter(Boolean).pop();
-                                return (
-                                  <a
-                                    key={`${fileRef}-${fileIndex}`}
-                                    className="rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                                    href={`/api/descargas?ref=${encodeURIComponent(fileRef)}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    Descargar {fileName ?? `archivo ${fileIndex + 1}`}
-                                  </a>
-                                );
-                              })}
                             </div>
-                          </div>
-                        ) : null}
-                      </div>
+                          ) : null}
+                        </div>
+                      )}
+
+                      {state === "current" ? (
+                        <button
+                          type="button"
+                          onClick={() => onToggleStep(stepId)}
+                          className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-md bg-ds-navy-900 px-5 text-sm font-bold text-white hover:bg-ds-navy-800 focus-visible:shadow-ds-focus focus-visible:outline-none md:inline-flex md:w-auto"
+                        >
+                          <Check size={18} strokeWidth={2.5} aria-hidden="true" />
+                          <span className="md:hidden">{isLastOverall ? "Completar protocolo" : "Completar y continuar"}</span>
+                          <span className="hidden md:inline">
+                            {isLastOverall ? "Marcar como completado y finalizar" : "Marcar como completado y continuar"}
+                          </span>
+                        </button>
+                      ) : null}
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
-          </article>
+            </ol>
+          </div>
         );
       })}
 
@@ -833,8 +1074,8 @@ function ProtocolNode({
       ) : null}
 
       {hasConditionSelector ? (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3" style={{ borderLeftColor: SECTION_COLORS.purple, borderLeftWidth: 6 }}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Elegi una condicion</p>
+        <div className="rounded-lg border border-ds-n-200 bg-ds-navy-100 p-4" style={{ borderLeftColor: SECTION_COLORS.purple, borderLeftWidth: 6 }}>
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-ds-navy-800">Elegi una condicion</p>
           <StyledSelect id={`${path}-condiciones`} value={selectedConditionKey} onChange={(event) => onConditionSelection(path, event.target.value)}>
             {allConditionBlocks.map((condition, index) => (
               <option key={`${path}-cond-${index}`} value={String(index)}>
@@ -861,8 +1102,8 @@ function ProtocolNode({
       ))}
 
       {hasWeaponTypeSelector ? (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3" style={{ borderLeftColor: SECTION_COLORS.purple, borderLeftWidth: 6 }}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Tipo de arma</p>
+        <div className="rounded-lg border border-ds-n-200 bg-ds-navy-100 p-4" style={{ borderLeftColor: SECTION_COLORS.purple, borderLeftWidth: 6 }}>
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-ds-navy-800">Tipo de arma</p>
           <StyledSelect
             id={`${path}-tipo-arma`}
             value={selectedWeaponTypeKey}
@@ -919,12 +1160,18 @@ function ProtocolosPageContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedEjeId, setSelectedEjeId] = useState("");
   const [selectedSubejeId, setSelectedSubejeId] = useState("");
+  // Elección manual de plegar/expandir la introducción; solo vale para el eje en el que se hizo
+  const [introOverride, setIntroOverride] = useState(null);
   const [selectedCategoryBySubeje, setSelectedCategoryBySubeje] = useState({});
   const [selectedSubcategoryByCategoryScope, setSelectedSubcategoryByCategoryScope] = useState({});
   const [conditionSelections, setConditionSelections] = useState({});
   const [completedByScope, setCompletedByScope] = useState({});
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const bannerRef = useRef(null);
 
   const selectedEje = useMemo(() => ejes.find((eje) => eje.id === selectedEjeId) ?? null, [ejes, selectedEjeId]);
+  // Plegada con un eje seleccionado, salvo que el usuario la haya alternado a mano en ese mismo eje
+  const isIntroCollapsed = introOverride?.ejeId === selectedEjeId ? introOverride.collapsed : Boolean(selectedEjeId);
   const subejes = selectedEje?.subejes ?? [];
   const showSubejeSelector = Boolean(selectedEje?.hasRealSubejes && subejes.length);
   const selectedSubeje = useMemo(() => {
@@ -973,33 +1220,6 @@ function ProtocolosPageContent() {
     return name ? `${code} - ${name}` : String(code);
   }, [selectedSubeje]);
 
-  const protocolPdfBlocks = useMemo(() => {
-    if (!selectedEje || !selectedSubeje || !protocolNode) return [];
-
-    const blocks = [
-      {
-        type: "paragraph",
-        text: `Eje ${selectedEje.numero}: ${selectedEje.nombre}`,
-        fontStyle: "bold",
-        spaceAfter: 4,
-      },
-    ];
-
-    if (protocolTitle && protocolTitle !== selectedSubejeTitle) {
-      blocks.push({
-        type: "paragraph",
-        text: `Vista actual: ${protocolTitle}`,
-        spaceAfter: 6,
-      });
-    } else {
-      blocks.push({ type: "spacer", height: 6 });
-    }
-
-    blocks.push(...buildProtocolPdfBlocks(protocolNode, `${scopeKey}/root`, conditionSelections));
-
-    return blocks;
-  }, [conditionSelections, protocolNode, protocolTitle, scopeKey, selectedEje, selectedSubeje, selectedSubejeTitle]);
-
   const protocolPdfFilename = useMemo(() => {
     const ejeSegment = sanitizeFileNameSegment(`eje-${selectedEje?.numero ?? "general"}`);
     const subejeSegment = sanitizeFileNameSegment(selectedSubejeTitle || "subeje");
@@ -1035,6 +1255,26 @@ function ProtocolosPageContent() {
   }, [protocolNode, scopeKey, conditionSelections]);
 
   const completedSteps = completedByScope[scopeKey] ?? {};
+
+  // Depende del avance: cada paso del PDF sale marcado como completado o pendiente
+  const protocolPdfBlocks = useMemo(() => {
+    if (!selectedEje || !selectedSubeje || !protocolNode) return [];
+
+    const blocks = [];
+
+    if (protocolTitle && protocolTitle !== selectedSubejeTitle) {
+      blocks.push({
+        type: "paragraph",
+        text: `Vista actual: ${protocolTitle}`,
+        spaceAfter: 6,
+      });
+    }
+
+    blocks.push(...buildProtocolPdfBlocks(protocolNode, `${scopeKey}/root`, conditionSelections, completedByScope[scopeKey] ?? {}));
+
+    return blocks;
+  }, [completedByScope, conditionSelections, protocolNode, protocolTitle, scopeKey, selectedEje, selectedSubeje, selectedSubejeTitle]);
+
 
   const stepOrderById = useMemo(() => {
     const map = { __ordered: allSteps.map((entry) => entry.id) };
@@ -1201,9 +1441,21 @@ function ProtocolosPageContent() {
     [searchIndex]
   );
 
-  const filteredSearchResults = useMemo(() => {
-    return searchFlexibleIndex(preparedSearchIndex, searchQuery, { limit: 12 });
+  const searchResults = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    return searchFlexibleIndex(preparedSearchIndex, searchQuery, { limit: 80 });
   }, [preparedSearchIndex, searchQuery]);
+
+  const visibleEjes = useMemo(() => {
+    if (!searchQuery.trim()) return ejes;
+    const ids = new Set(searchResults.map((result) => result.ejeId));
+    return ejes.filter((eje) => ids.has(eje.id));
+  }, [ejes, searchQuery, searchResults]);
+
+  const titleMatches = useMemo(
+    () => searchResults.filter((result) => result.type !== "eje").slice(0, 8),
+    [searchResults]
+  );
 
   const handleSearchSelection = (entry) => {
     const nextEje = ejes.find((item) => item.id === entry.ejeId);
@@ -1222,299 +1474,355 @@ function ProtocolosPageContent() {
       setSelectedSubcategoryByCategoryScope((previous) => ({ ...previous, [subcategoryScope]: entry.subcategoryKey }));
     }
 
-    setSearchQuery(entry.title);
+    setSearchQuery("");
   };
+
+  const scrollToId = (id) => {
+    requestAnimationFrame(() => {
+      const target = document.getElementById(id);
+      if (!target) return;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    });
+  };
+
+  const handleChangeEje = () => {
+    setSelectedEjeId("");
+    setSelectedSubejeId("");
+    setConditionSelections({});
+    setSummaryOpen(false);
+    scrollToId("selector-de-eje");
+  };
+
+  const handlePickAnotherTitle = () => {
+    if (showSubejeSelector) {
+      scrollToId("titulo-selector-btn");
+      requestAnimationFrame(() => document.getElementById("titulo-selector-btn")?.focus({ preventScroll: true }));
+    } else {
+      handleChangeEje();
+    }
+  };
+
+  // Al elegir un eje, se lleva la vista al banner del eje
+  useEffect(() => {
+    if (!selectedEjeId) return;
+    scrollToId("protocolo-eje-banner");
+  }, [selectedEjeId]);
+
+  const ejeTheme = getEjeTheme(selectedEje?.numero);
+  const nextStepEntry = allSteps.find((entry) => !completedSteps[entry.id]) ?? null;
+  const nextStepLabel = nextStepEntry ? `Paso ${nextStepEntry.step.paso}` : "";
+  const titleOptions = subejes.map((subeje) => ({ id: subeje.id, code: subeje.numero ?? "S/N", name: subeje.nombre }));
+  const bannerTitle =
+    showSubejeSelector && selectedSubeje ? `${selectedSubeje.numero ?? "S/N"} - ${selectedSubeje.nombre}` : selectedEje?.nombre ?? "";
+  const pdfProps = {
+    documentTitle: selectedSubejeTitle,
+    filename: protocolPdfFilename,
+    blocks: protocolPdfBlocks,
+    ejeNumero: selectedEje?.numero ?? null,
+    ejeNombre: selectedEje?.nombre ?? "",
+    titulo: selectedSubeje ? `${selectedSubeje.numero ?? "General"}${selectedSubeje.nombre ? ` – ${selectedSubeje.nombre}` : ""}` : "",
+  };
+  const isProtocolCompleted = allSteps.length > 0 && completedCount === allSteps.length;
 
   return (
     <>
 
       <Header navItems={navItems} />
 
-      <main id="protocolos-main" className="mx-auto w-full max-w-[1200px] space-y-6 px-4 pb-12 pt-8 md:px-6 md:pt-10">
-        <section className="surface-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h1 className="page-title">Protocolos</h1>
-          <p className="supporting-copy mt-3">
-            Selecciona un eje para navegar titulos y pasos. El avance es secuencial: cada paso desbloquea el siguiente.
-          </p>
+      <main id="protocolos-main" className="w-full bg-ds-navy-50 pb-12">
+        <section className="bg-ds-navy-900">
+          <div className="mx-auto w-full max-w-[1440px] px-4 pb-[26px] pt-5 md:px-10 md:pb-[68px] md:pt-6 xl:px-20">
+            <nav aria-label="Migas de pan">
+              <ol className="flex items-center gap-2">
+                <li>
+                  <Link
+                    href="/"
+                    className="flex items-center gap-1.5 rounded-sm text-sm font-medium leading-[18px] text-ds-n-300 hover:underline focus-visible:shadow-ds-focus focus-visible:outline-none md:text-[15px] md:leading-5"
+                  >
+                    <House size={18} strokeWidth={2} aria-hidden="true" />
+                    Inicio
+                  </Link>
+                </li>
+                <li aria-hidden="true" className="text-ds-n-300">
+                  <ChevronRight size={16} strokeWidth={2} />
+                </li>
+                <li aria-current="page" className="text-sm font-bold leading-[18px] text-white md:text-[15px] md:leading-5">
+                  Protocolos
+                </li>
+              </ol>
+            </nav>
+            <h1 className="mt-4 text-[28px] font-bold leading-8 tracking-normal text-white md:mt-[18px] md:text-4xl md:leading-10">Protocolos</h1>
+            {/* Ancho máximo amplio: en desktop el subtítulo entra en una línea (banda de ~206px) */}
+            <p className="mt-2 max-w-[110ch] text-base leading-6 text-ds-n-200 md:mt-2.5 md:text-[17px] md:leading-[26px]">
+              Seleccioná un eje para ver los pasos a seguir. Se completan de a uno, en orden, y cada uno habilita el siguiente.
+            </p>
+          </div>
         </section>
 
-        <ProtocolIntroduction data={introduccion} />
+        <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 md:px-10 xl:px-20">
+        <ProtocolIntroduction
+          data={introduccion}
+          collapsed={isIntroCollapsed}
+          onToggleCollapsed={() => setIntroOverride({ ejeId: selectedEjeId, collapsed: !isIntroCollapsed })}
+        />
 
-        <section className="space-y-4">
-          <div className="surface-card w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-            <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <label htmlFor="eje-search" className="label-text">
-                Buscador de ejes
-              </label>
-              <input
-                id="eje-search"
-                type="text"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Busca por eje, titulo, subtitulo o palabras clave..."
-                className="control-text mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 shadow-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200"
-              />
-              {searchQuery.trim() ? (
-                <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-white">
-                  {filteredSearchResults.length ? (
-                    filteredSearchResults.map((result) => (
-                      <button
-                        key={result.id}
-                        type="button"
-                        onClick={() => handleSearchSelection(result)}
-                        className="flex w-full items-start justify-between gap-2 border-b border-slate-100 px-3 py-2 text-left transition last:border-b-0 hover:bg-slate-50"
-                      >
-                        <span className="control-text font-medium text-slate-800">{result.title}</span>
-                        <span className="text-xs text-slate-500">{result.subtitle}</span>
-                      </button>
-                    ))
-                  ) : (
-                    <p className="supporting-copy px-3 py-2">No hay coincidencias para esa busqueda.</p>
-                  )}
+        <div className="space-y-6">
+          {!selectedEje ? (
+            <EjeSelector
+              totalEjes={ejes.length}
+              ejes={visibleEjes}
+              query={searchQuery}
+              onQueryChange={setSearchQuery}
+              matches={titleMatches}
+              onSelectEje={handleSelectEje}
+              onSelectMatch={handleSearchSelection}
+            />
+          ) : (
+            <EjeThemeContext.Provider value={ejeTheme}>
+              <div id="protocolo-eje-banner" ref={bannerRef} className="scroll-mt-[calc(var(--header-h)+16px)] space-y-6">
+                <EjeBanner eje={selectedEje} title={bannerTitle} onChangeEje={handleChangeEje} />
+                {showSubejeSelector ? (
+                  <TitleSelector
+                    options={titleOptions}
+                    value={selectedSubeje?.id ?? ""}
+                    onChange={handleSelectSubeje}
+                    accentColor={ejeTheme.color}
+                  />
+                ) : null}
+              </div>
+
+              {!selectedSubeje ? (
+                <div className="rounded-lg border-[1.5px] border-dashed border-ds-n-300 bg-white px-6 py-10 text-center" role="status">
+                  <p className="text-lg font-bold leading-7 text-ds-navy-900">Debes seleccionar un título para ver los pasos del protocolo.</p>
+                  <p className="mt-2 text-base leading-6 text-ds-n-700">Elegilo en el selector de arriba: los pasos se habilitan en orden.</p>
                 </div>
               ) : (
-                <p className="mt-2 text-xs text-slate-500">Escribe para buscar un eje.</p>
-              )}
-            </div>
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
+                  <div className="min-w-0 space-y-6">
+                    <RoadmapCompact
+                      total={allSteps.length}
+                      completed={completedCount}
+                      percent={progressPercent}
+                      color={ejeTheme.color}
+                      onOpenSummary={() => setSummaryOpen(true)}
+                      pdfProps={pdfProps}
+                    />
 
-            <label htmlFor="eje-selector" className="label-text">
-              Eje principal
-            </label>
-            <StyledSelect id="eje-selector" value={selectedEjeId} onChange={(event) => handleSelectEje(event.target.value)} >
-              <option value="">Debes seleccionar un eje</option>
-              {ejes.map((eje) => (
-                <option key={eje.id} value={eje.id} >
-                  Eje {eje.numero}: {eje.nombre}
-                </option>
-              ))}
-            </StyledSelect>
-
-            {selectedEje && showSubejeSelector ? (
-              <div className="mt-2 w-full">
-                <StyledSelect id="subeje-selector" value={selectedSubeje?.id ?? ""} onChange={(event) => handleSelectSubeje(event.target.value)}>
-                  <option value="">Debes seleccionar un subeje</option>
-                  {subejes.map((subeje) => (
-                    <option key={`select-${subeje.id}`} value={subeje.id}>
-                      {subeje.numero ?? "S/N"} - {subeje.nombre}
-                    </option>
-                  ))}
-                </StyledSelect>
-                {!selectedSubeje ? (
-                  <p className="supporting-copy mt-3">Debes seleccionar un subeje para ver los titulos y pasos del protocolo.</p>
-                ) : null}
-              </div>
-            ) : !selectedEje ? (
-              <p className="supporting-copy mt-3">Debes seleccionar un eje para ver los titulos y pasos del protocolo.</p>
-            ) : null}
-          </div>
-
-          {selectedEje && selectedSubeje ? (
-            <section className="space-y-4">
-              <div className="surface-card rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-                <div className="flex items-start gap-3">
-                  <EjeIcon numero={selectedEje.numero} className="h-12 w-12" />
-                  <div className="min-w-0">
-                    <p className="supporting-copy">
-                      Eje {selectedEje.numero}: {selectedEje.nombre}
-                    </p>
-                    <h2 className="section-title mt-1 text-xl">
-                      {selectedSubeje.numero ?? "General"} - {selectedSubeje.nombre}
-                    </h2>
-                  </div>
-                </div>
-
-                {categoryOptions.length ? (
-                  <div className="mt-4 space-y-3">
-                    <div>
-                      <p className="label-text">Titulos</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {categoryOptions.map((category) => {
-                          const isActive = activeCategory?.key === category.key;
-                          return (
-                            <button
-                              key={category.key}
-                              type="button"
-                              aria-pressed={isActive}
-                              onClick={() => {
-                                setSelectedCategoryBySubeje((previous) => ({ ...previous, [categoryScopeKey]: category.key }));
-                                setConditionSelections({});
-                              }}
-                              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                                isActive
-                                  ? "border-slate-900 bg-slate-900 text-white"
-                                  : "border-slate-300 bg-white text-slate-700 hover:border-slate-500 hover:bg-slate-50"
-                              }`}
-                            >
-                              {buildCategoryTitle(category)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {subcategoryOptions.length ? (
-                      <div>
-                        <p className="label-text">Titulos relacionados</p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {subcategoryOptions.map((subcategory) => {
-                            const isActive = activeSubcategory?.key === subcategory.key;
-                            return (
-                              <button
-                                key={`${subcategoryScopeKey}-${subcategory.key}`}
-                                type="button"
-                                aria-pressed={isActive}
-                                onClick={() => {
-                                  setSelectedSubcategoryByCategoryScope((previous) => ({
-                                    ...previous,
-                                    [subcategoryScopeKey]: subcategory.key,
-                                  }));
-                                  setConditionSelections({});
-                                }}
-                                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                                  isActive
-                                    ? "border-slate-900 bg-slate-900 text-white"
-                                    : "border-slate-300 bg-white text-slate-700 hover:border-slate-500 hover:bg-slate-50"
-                                }`}
-                              >
-                                {buildCategoryTitle(subcategory)}
-                              </button>
-                            );
-                          })}
+                    {categoryOptions.length ? (
+                      <div className="space-y-4 rounded-lg border border-ds-n-200 bg-white p-4 md:p-5">
+                        <div>
+                          <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-n-700">Títulos</p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {categoryOptions.map((category) => {
+                              const isActive = activeCategory?.key === category.key;
+                              return (
+                                <button
+                                  key={category.key}
+                                  type="button"
+                                  aria-pressed={isActive}
+                                  onClick={() => {
+                                    setSelectedCategoryBySubeje((previous) => ({ ...previous, [categoryScopeKey]: category.key }));
+                                    setConditionSelections({});
+                                  }}
+                                  className={`min-h-10 rounded-md border-[1.5px] px-3 py-1.5 text-left text-sm font-bold focus-visible:shadow-ds-focus focus-visible:outline-none ${
+                                    isActive
+                                      ? "border-ds-navy-900 bg-ds-navy-900 text-white"
+                                      : "border-ds-n-300 bg-white text-ds-navy-900 hover:border-ds-navy-900"
+                                  }`}
+                                >
+                                  {buildCategoryTitle(category)}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
+
+                        {subcategoryOptions.length ? (
+                          <div>
+                            <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-n-700">Títulos relacionados</p>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {subcategoryOptions.map((subcategory) => {
+                                const isActive = activeSubcategory?.key === subcategory.key;
+                                return (
+                                  <button
+                                    key={`${subcategoryScopeKey}-${subcategory.key}`}
+                                    type="button"
+                                    aria-pressed={isActive}
+                                    onClick={() => {
+                                      setSelectedSubcategoryByCategoryScope((previous) => ({
+                                        ...previous,
+                                        [subcategoryScopeKey]: subcategory.key,
+                                      }));
+                                      setConditionSelections({});
+                                    }}
+                                    className={`min-h-10 rounded-md border-[1.5px] px-3 py-1.5 text-left text-sm font-bold focus-visible:shadow-ds-focus focus-visible:outline-none ${
+                                      isActive
+                                        ? "border-ds-navy-900 bg-ds-navy-900 text-white"
+                                        : "border-ds-n-300 bg-white text-ds-navy-900 hover:border-ds-navy-900"
+                                    }`}
+                                  >
+                                    {buildCategoryTitle(subcategory)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : null}
                       </div>
                     ) : null}
-                  </div>
-                ) : null}
-              </div>
 
-              {selectedSubeje911Info ? (
-                <section className="surface-card space-y-4 rounded-2xl border border-sky-200 bg-sky-50 p-4 shadow-sm md:p-5" style={{ borderLeftColor: SECTION_COLORS.cyan, borderLeftWidth: 6 }}>
-                  <h3 className="section-title text-xl text-sky-950">
-                    {selectedSubeje911Info.titulo ?? "Información para llamada al 911"}
-                  </h3>
+                    {selectedSubeje911Info ? (
+                      <section className="space-y-4 rounded-lg border-[1.5px] border-l-[5px] border-ds-red-100 border-l-ds-red-600 bg-ds-red-50 p-5">
+                        <h3 className="flex items-center gap-3 text-lg font-bold leading-6 text-ds-red-900">
+                          <PhoneCall size={22} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                          {selectedSubeje911Info.titulo ?? "Información para llamada al 911"}
+                        </h3>
 
-                  {info911DataToReport.length ? (
-                    <div className="space-y-2">
-                      <p className="label-text text-sky-800">Datos a informar</p>
-                      <ul className="control-text list-disc space-y-1.5 pl-5 text-sky-950">
-                        {info911DataToReport.map((item, index) => (
-                          <li key={`info911-datos-${index}`}>{item?.descripcion ?? String(item)}</li>
+                        {info911DataToReport.length ? (
+                          <div className="space-y-2">
+                            <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-red-800">Datos a informar</p>
+                            <ul className="list-none space-y-2">
+                              {info911DataToReport.map((item, index) => (
+                                <li key={`info911-datos-${index}`} className="flex gap-3 text-base leading-6 text-ds-n-900">
+                                  <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-ds-red-600" />
+                                  <span className="min-w-0">{item?.descripcion ?? String(item)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+
+                        {info911ArrivalGuidelines.length ? (
+                          <div className="space-y-2">
+                            <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-red-800">Aspectos importantes al llegar la policía</p>
+                            <ul className="list-none space-y-2">
+                              {info911ArrivalGuidelines.map((item, index) => (
+                                <li key={`info911-llegada-${index}`} className="flex gap-3 text-base leading-6 text-ds-n-900">
+                                  <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-ds-red-600" />
+                                  <span className="min-w-0">{item?.descripcion ?? String(item)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </section>
+                    ) : null}
+
+                    {toArray(selectedSubeje?.recuadros).filter(isObject).map((recuadro, recuadroIndex) => (
+                      <section
+                        key={`recuadro-${recuadroIndex}`}
+                        className="space-y-3 rounded-lg border border-l-[5px] border-ds-amber-400 bg-ds-amber-100 p-5"
+                      >
+                        <header>
+                          <h3 className="text-lg font-bold leading-6 text-ds-navy-900">{recuadro.titulo}</h3>
+                          {recuadro.subtitulo ? <p className="mt-1 text-base font-semibold leading-6 text-ds-amber-800">{recuadro.subtitulo}</p> : null}
+                        </header>
+                        {toArray(recuadro.grupos).map((grupo, grupoIndex) => (
+                          <ul
+                            key={`recuadro-${recuadroIndex}-grupo-${grupoIndex}`}
+                            className="list-disc space-y-1.5 rounded-md bg-white py-3 pl-8 pr-4 text-base leading-6 text-ds-n-900"
+                          >
+                            {toArray(grupo).map((item, itemIndex) => (
+                              <li key={`recuadro-${recuadroIndex}-${grupoIndex}-${itemIndex}`}>{item}</li>
+                            ))}
+                          </ul>
                         ))}
-                      </ul>
-                    </div>
-                  ) : null}
+                      </section>
+                    ))}
 
-                  {info911ArrivalGuidelines.length ? (
-                    <div className="space-y-2">
-                      <p className="label-text text-sky-800">Aspectos importantes al llegar la policía</p>
-                      <ul className="control-text list-disc space-y-1.5 pl-5 text-sky-950">
-                        {info911ArrivalGuidelines.map((item, index) => (
-                          <li key={`info911-llegada-${index}`}>{item?.descripcion ?? String(item)}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                </section>
-              ) : null}
+                    <PreventiveActionsPanel title="Información importante del eje" items={ejeImportantInfo} theme="rose" defaultOpen />
 
-              {toArray(selectedSubeje?.recuadros).filter(isObject).map((recuadro, recuadroIndex) => (
-                <section
-                  key={`recuadro-${recuadroIndex}`}
-                  className="surface-card space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm md:p-5"
-                  style={{ borderLeftColor: SECTION_COLORS.yellow, borderLeftWidth: 6 }}
-                >
-                  <header>
-                    <h3 className="section-title text-xl text-amber-950">{recuadro.titulo}</h3>
-                    {recuadro.subtitulo ? <p className="control-text mt-1 font-semibold text-amber-900">{recuadro.subtitulo}</p> : null}
-                  </header>
-                  {toArray(recuadro.grupos).map((grupo, grupoIndex) => (
-                    <ul
-                      key={`recuadro-${recuadroIndex}-grupo-${grupoIndex}`}
-                      className="control-text list-disc space-y-1.5 rounded-xl border border-amber-200 bg-white py-3 pl-8 pr-4 text-amber-950"
-                    >
-                      {toArray(grupo).map((item, itemIndex) => (
-                        <li key={`recuadro-${recuadroIndex}-${grupoIndex}-${itemIndex}`}>{item}</li>
-                      ))}
-                    </ul>
-                  ))}
-                </section>
-              ))}
-
-              <PreventiveActionsPanel
-                title="Informacion importante del eje"
-                items={ejeImportantInfo}
-                wrapperClassName="rounded-2xl p-4"
-                theme="rose"
-                defaultOpen
-              />
-
-              <PreventiveActionsPanel
-                title="Acciones preventivas del eje"
-                icon="actividades"
-                intro={ejeActions?.intro}
-                items={ejeActions?.items}
-                wrapperClassName="rounded-2xl p-4"
-              />
-
-              <PreventiveActionsPanel
-                title="Criterios generales"
-                items={ejeGeneralCriteria}
-                wrapperClassName="rounded-2xl p-4"
-                theme="sky"
-              />
-
-              <PreventiveActionsPanel
-                title="Confidencialidad (lineamientos clave)"
-                items={ejeConfidentiality}
-                wrapperClassName="rounded-2xl p-4"
-                theme="rose"
-                defaultOpen
-              />
-
-              <div className="surface-card rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="card-title flex items-center gap-2 text-sm">
-                    <SectionIcon type="hoja-de-ruta" className="h-7 w-7" />
-                    Hoja de ruta: avance de pasos
-                  </p>
-                  <ProtocolStepsPdfActions
-                    documentTitle={selectedSubejeTitle}
-                    filename={protocolPdfFilename}
-                    blocks={protocolPdfBlocks}
-                  />
-                </div>
-                <div className="mt-2 space-y-2">
-                  <div className="control-text flex items-center justify-between">
-                    <span>
-                      {completedCount} / {allSteps.length} pasos completados
-                    </span>
-                    <span className="font-semibold">{progressPercent}%</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="h-full rounded-full bg-slate-900 transition-all"
-                      style={{ width: `${progressPercent}%`, backgroundColor: getEjeBrand(selectedEje.numero)?.color }}
+                    <PreventiveActionsPanel
+                      title="Acciones preventivas del eje"
+                      icon="actividades"
+                      intro={ejeActions?.intro}
+                      items={ejeActions?.items}
                     />
-                  </div>
-                </div>
-              </div>
 
-              {protocolNode ? (
-                <ProtocolNode
-                  node={protocolNode}
-                  title={protocolTitle}
-                  path={`${scopeKey}/root`}
-                  stepIdsByGroup={stepIdsByGroup}
-                  stepOrderById={stepOrderById}
-                  completedSteps={completedSteps}
-                  onToggleStep={handleToggleStep}
-                  conditionSelections={conditionSelections}
-                  onConditionSelection={handleConditionSelection}
-                />
-              ) : null}
-            </section>
-          ) : null}
-        </section>
+                    <PreventiveActionsPanel title="Criterios generales" items={ejeGeneralCriteria} theme="sky" />
+
+                    <PreventiveActionsPanel
+                      title="Confidencialidad (lineamientos clave)"
+                      items={ejeConfidentiality}
+                      theme="rose"
+                      defaultOpen
+                    />
+
+                    {protocolNode ? (
+                      <ProtocolNode
+                        node={protocolNode}
+                        title={activeCategory ? protocolTitle : null}
+                        isRoot
+                        path={`${scopeKey}/root`}
+                        stepIdsByGroup={stepIdsByGroup}
+                        stepOrderById={stepOrderById}
+                        completedSteps={completedSteps}
+                        onToggleStep={handleToggleStep}
+                        conditionSelections={conditionSelections}
+                        onConditionSelection={handleConditionSelection}
+                      />
+                    ) : null}
+
+                    {isProtocolCompleted ? (
+                      <section
+                        aria-labelledby="protocolo-completado-titulo"
+                        className="rounded-lg border-[1.5px] border-ds-green-600 bg-ds-green-100 p-5 md:p-6"
+                      >
+                        <h3 id="protocolo-completado-titulo" className="flex items-center gap-3 text-lg font-bold leading-6 text-ds-green-800">
+                          <ShieldCheck size={28} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                          Protocolo completado
+                        </h3>
+                        <p className="mt-3 text-base font-bold leading-6 text-ds-n-900">
+                          Completaste los {allSteps.length} pasos de este título.
+                        </p>
+                        <p className="mt-2 text-base leading-6 text-ds-n-900">
+                          Recordá que cada activación debe quedar debidamente registrada en el sistema de Gestión Educativa Integral (GEI) dentro de un plazo máximo de{" "}
+                          <mark className="rounded-[3px] bg-ds-amber-100 px-[3px] font-bold text-ds-navy-900">48 horas hábiles.</mark>
+                        </p>
+                        <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                          <ProtocolStepsPdfActions {...pdfProps} variant="download" />
+                          <button
+                            type="button"
+                            onClick={handlePickAnotherTitle}
+                            className="flex h-12 w-full items-center justify-center gap-2 rounded-md border-2 border-ds-navy-900 bg-white px-5 text-sm font-bold text-ds-navy-900 hover:bg-ds-navy-100 focus-visible:shadow-ds-focus focus-visible:outline-none sm:w-auto"
+                          >
+                            <ListChecks size={18} strokeWidth={2} aria-hidden="true" />
+                            {showSubejeSelector ? "Elegir otro título" : "Elegir otro eje"}
+                          </button>
+                        </div>
+                      </section>
+                    ) : null}
+                  </div>
+
+                  <aside className="hidden lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:block">
+                    <RoadmapCard
+                      total={allSteps.length}
+                      completed={completedCount}
+                      percent={progressPercent}
+                      nextLabel={nextStepLabel}
+                      color={ejeTheme.color}
+                      onOpenSummary={() => setSummaryOpen(true)}
+                      pdfProps={pdfProps}
+                    />
+                  </aside>
+                </div>
+              )}
+
+              <StepsSummaryModal
+                open={summaryOpen}
+                onClose={() => setSummaryOpen(false)}
+                eje={selectedEje}
+                protocolTitle={protocolTitle}
+                entries={allSteps}
+                completedSteps={completedSteps}
+                onToggleStep={handleToggleStep}
+                pdfProps={pdfProps}
+              />
+            </EjeThemeContext.Provider>
+          )}
+        </div>
+        </div>
         <FloatingEmergencyFab/>
       </main>
     </>

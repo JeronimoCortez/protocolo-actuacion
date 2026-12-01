@@ -10,7 +10,7 @@ export default function ActionsSection({ actionCards, contacts }) {
       className="relative z-10 mx-auto -mt-[30px] w-full max-w-[1440px] px-4 pb-12 md:px-10 xl:-mt-[88px] xl:px-20"
       aria-label="Acciones principales"
     >
-      <div className="grid grid-cols-1 items-start gap-6 md:gap-10 lg:hidden">
+      <div className="grid grid-cols-1 items-start gap-7 md:gap-10 lg:hidden">
         <div className="flex flex-col gap-3 md:gap-5">
           {actionCards.map((card) => (
             <ActionCard key={card.id} card={card} />

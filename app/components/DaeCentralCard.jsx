@@ -11,7 +11,7 @@ export default function DaeCentralCard({ className = "" }) {
 
   return (
     <aside
-      className={`relative overflow-hidden rounded-lg border border-ds-n-200 bg-white p-6 shadow-ds-card before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-ds-navy-900 ${className}`.trim()}
+      className={`relative overflow-hidden rounded-lg border border-ds-n-200 bg-white p-5 shadow-ds-card before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-ds-navy-900 md:p-6 ${className}`.trim()}
       aria-label="Contacto DAE Central"
     >
       <h3 className="text-2xl font-bold leading-[30px] tracking-normal text-ds-navy-900">DAE Central</h3>

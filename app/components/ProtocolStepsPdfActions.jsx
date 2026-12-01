@@ -1,529 +1,166 @@
 "use client";
 
-import { useRef, useEffect } from "react";
-import { jsPDF } from "jspdf";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Download, Printer } from "lucide-react";
+import Sheet from "./protocolos/Sheet";
+import { buildPrintableHtml, createProtocolPdf } from "../lib/protocolPdf";
 
-const PAGE_MARGIN = 44;
-const TOP_OFFSET = 20;
+const STORAGE_KEY = "protocolos-pdf-datos";
 
-function normalizeInlineText(text) {
-  return String(text || "")
-    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, "$1")
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/__([^_]+)__/g, "$1")
-    .replace(/_([^_]+)_/g, "$1")
-    .replace(/~~([^~]+)~~/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
+const ACTION_LABELS = { download: "Descargar", print: "Imprimir" };
+
+const INPUT_CLASS =
+  "mt-2 h-12 w-full rounded-md border-[1.5px] border-ds-n-300 bg-white px-4 text-base text-ds-n-900 outline-none transition-colors placeholder:text-ds-n-600 focus-visible:border-ds-blue-600 focus-visible:shadow-ds-focus";
+
+const LABEL_CLASS = "block text-sm font-bold leading-5 text-ds-navy-900";
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
 }
 
-function escapeHtml(text) {
-  return String(text || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+// Fecha y hora locales en el formato de los inputs date ("aaaa-mm-dd") y time ("HH:mm")
+function getNowFields() {
+  const now = new Date();
+  return {
+    fecha: `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`,
+    hora: `${pad2(now.getHours())}:${pad2(now.getMinutes())}`,
+  };
 }
 
-function renderListHtml(items, className = "") {
-  if (!Array.isArray(items) || !items.length) return "";
-
-  return `
-    <ul class="print-list ${className}">
-      ${items
-        .map((item) => `<li><span class="print-bullet"></span><span>${escapeHtml(item)}</span></li>`)
-        .join("")}
-    </ul>
-  `;
+function readStoredFields() {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}");
+    return { escuela: String(stored.escuela ?? ""), profesional: String(stored.profesional ?? "") };
+  } catch {
+    return { escuela: "", profesional: "" };
+  }
 }
 
-function renderBlockHtml(block) {
-  if (block.type === "heading") {
-    const level = Math.min(6, Number(block.level || 2));
-    return `<h${level} class="print-heading level-${level}">${escapeHtml(block.text)}</h${level}>`;
-  }
+function storeFields({ escuela, profesional }) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ escuela, profesional }));
+  } catch {}
+}
 
-  if (block.type === "paragraph") {
-    const className = block.fontStyle === "italic" ? "print-paragraph print-italic" : "print-paragraph";
-    return `<p class="${className}">${escapeHtml(block.text)}</p>`;
-  }
+function DocumentDataDialog({ action, fields, onChange, onCancel, onConfirm }) {
+  const baseId = useId();
+  const formId = `${baseId}-form`;
+  const actionLabel = ACTION_LABELS[action];
 
-  if (block.type === "list") {
-    return renderListHtml(block.items || []);
-  }
-
-  if (block.type === "step") {
-    return `
-      <section class="print-step">
-        <div class="print-step-row">
-          <span class="print-checkbox" aria-hidden="true"></span>
-          <div class="print-step-body">
-            <div class="print-step-title">${escapeHtml(block.stepLabel)}</div>
-            ${block.description ? `<p class="print-step-text">${escapeHtml(block.description)}</p>` : ""}
-            ${block.note ? `<p class="print-step-note">Nota: ${escapeHtml(block.note)}</p>` : ""}
-            ${block.actions?.length ? `<div class="print-step-subtitle">Acciones</div>${renderListHtml(block.actions, "print-indent")}` : ""}
-            ${
-              block.condition
-                ? `<div class="print-step-subtitle">${escapeHtml(block.condition.title)}</div>${renderListHtml(
-                    block.condition.actions || [],
-                    "print-indent"
-                  )}`
-                : ""
-            }
-            ${
-              block.criteria?.length
-                ? `<div class="print-step-subtitle">Criterios especiales</div>${renderListHtml(
-                    block.criteria.map((criterion) =>
-                      criterion.description ? `${criterion.title}: ${criterion.description}` : criterion.title
-                    ),
-                    "print-indent"
-                  )}`
-                : ""
-            }
-            ${block.files?.length ? `<div class="print-step-subtitle">Archivos descargables</div>${renderListHtml(block.files, "print-indent")}` : ""}
+  // Portal al body: el diálogo puede abrirse desde otro modal ("Resumen de pasos").
+  // El contenedor corta la propagación del teclado para que el modal de abajo no atrape el foco ni se cierre con Esc.
+  return createPortal(
+    <div onKeyDown={(event) => event.stopPropagation()}>
+      <Sheet
+        open
+        onClose={onCancel}
+        titleId={`${baseId}-title`}
+        title="Datos del documento"
+        widthClassName="md:max-w-[560px]"
+        autoFocusClose={false}
+        footer={
+          <div className="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="h-12 rounded-md border-2 border-ds-navy-900 bg-white px-6 text-sm font-bold text-ds-navy-900 transition-colors hover:bg-ds-navy-100 focus-visible:shadow-ds-focus focus-visible:outline-none"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              form={formId}
+              className="flex h-12 items-center justify-center gap-2 rounded-md bg-ds-navy-900 px-6 text-sm font-bold text-white transition-colors hover:bg-ds-navy-800 focus-visible:shadow-ds-focus focus-visible:outline-none"
+            >
+              {action === "print" ? <Printer size={18} strokeWidth={2} aria-hidden="true" /> : <Download size={18} strokeWidth={2} aria-hidden="true" />}
+              {actionLabel}
+            </button>
           </div>
-        </div>
-      </section>
-    `;
-  }
-
-  if (block.type === "spacer") {
-    return `<div style="height:${Number(block.height || 8)}px"></div>`;
-  }
-
-  return "";
-}
-
-function buildPrintableHtml({ documentTitle, blocks }) {
-  const content = blocks.map((block) => renderBlockHtml(block)).join("");
-  const escapedTitle = escapeHtml(documentTitle || "Documento");
-
-  const headerHtml = `
-    <div class="print-header">
-      <img src="/logo-dae.png" alt="Logo DAE" class="print-header-logo" />
-    </div>
-    <hr class="print-header-sep" />
-  `;
-
-  const footerHtml = `<div class="print-footer">PROTOCOLO DE ACTUACION - DAE</div>`;
-
-  return `<!doctype html>
-    <html lang="es">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>${escapedTitle}</title>
-        <style>
-          @page { size: A4; margin: 14mm; }
-          html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            background: #ffffff;
-            color: #1e293b;
-            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-          }
-          body {
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          .print-header {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 4px;
-          }
-          .print-header-logo {
-            width: 140px;
-            height: auto;
-          }
-          .print-header-sep {
-            border: none;
-            border-top: 1px solid #e2e8f0;
-            margin: 0 0 14px;
-          }
-          .sheet {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 0;
-            margin: 0;
-          }
-          .print-title {
-            margin: 0 0 6px;
-            font-size: 22px;
-            line-height: 1.2;
-            font-weight: 700;
-            color: #0f172a;
-            letter-spacing: -0.02em;
-          }
-          .print-heading {
-            margin: 0 0 8px;
-            color: #0f172a;
-            letter-spacing: -0.01em;
-          }
-          .print-heading.level-2 { font-size: 16px; }
-          .print-heading.level-3 { font-size: 14px; }
-          .print-heading.level-4,
-          .print-heading.level-5,
-          .print-heading.level-6 { font-size: 12px; }
-          .print-paragraph {
-            margin: 0 0 8px;
-            font-size: 11px;
-            line-height: 1.5;
-          }
-          .print-italic { font-style: italic; }
-          .print-list {
-            margin: 0 0 8px;
-            padding: 0;
-            list-style: none;
-          }
-          .print-list li {
-            display: flex;
-            gap: 8px;
-            align-items: flex-start;
-            margin: 0 0 4px;
-            font-size: 11px;
-            line-height: 1.45;
-            break-inside: avoid;
-            overflow-wrap: anywhere;
-            word-break: break-word;
-          }
-          .print-bullet {
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-            background: #475569;
-            margin-top: 6px;
-            flex: 0 0 auto;
-          }
-          .print-indent {
-            margin-left: 18px;
-          }
-          .print-step {
-            margin: 0 0 12px;
-            padding: 10px 12px 8px;
-            border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            background: #ffffff;
-          }
-          .print-step-row {
-            display: flex;
-            gap: 10px;
-            align-items: flex-start;
-          }
-          .print-checkbox {
-            width: 14px;
-            height: 14px;
-            border: 1.6px solid #334155;
-            border-radius: 3px;
-            flex: 0 0 auto;
-            margin-top: 3px;
-            background: #fff;
-          }
-          .print-step-body {
-            flex: 1 1 auto;
-            min-width: 0;
-          }
-          .print-step-title {
-            margin: 0 0 4px;
-            font-size: 13px;
-            font-weight: 700;
-            color: #0f172a;
-          }
-          .print-step-text,
-          .print-step-note {
-            margin: 0 0 6px;
-            font-size: 11px;
-            line-height: 1.5;
-          }
-          .print-step-note {
-            padding: 6px 8px;
-            border: 1px solid #f59e0b;
-            border-radius: 8px;
-            background: #fffbeb;
-            color: #92400e;
-          }
-          .print-step-subtitle {
-            margin: 8px 0 4px;
-            font-size: 11px;
-            font-weight: 700;
-            color: #475569;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-          }
-          .print-meta {
-            margin: 0 0 10px;
-            font-size: 11px;
-            color: #475569;
-          }
-          .print-footer {
-            text-align: center;
-            font-size: 8px;
-            color: #64748b;
-          }
-          @media print {
-            .print-step,
-            .print-list li,
-            .print-heading {
-              break-inside: avoid;
-            }
-          }
-        </style>
-      </head>
-      <body>
-        <main class="sheet">
-          ${headerHtml}
-          <h1 class="print-title">${escapedTitle}</h1>
-          ${content}
-        </main>
-        ${footerHtml}
-        <script>
-          window.addEventListener("load", () => {
-            setTimeout(() => {
-              window.focus();
-              window.print();
-            }, 200);
-          });
-          window.addEventListener("afterprint", () => window.close());
-        </script>
-      </body>
-    </html>`;
-}
-
-function createPdfDocument({ documentTitle, blocks, logoData }) {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const contentWidth = pageWidth - PAGE_MARGIN * 2;
-
-  let y = PAGE_MARGIN + TOP_OFFSET;
-
-  function drawPageHeader() {
-    if (logoData) {
-      try {
-        doc.addImage(logoData, "PNG", PAGE_MARGIN, 12, 140, 28);
-      } catch {}
-    }
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.5);
-    doc.line(PAGE_MARGIN, 42, pageWidth - PAGE_MARGIN, 42);
-  }
-
-  function drawPageFooter() {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text("PROTOCOLO DE ACTUACION - DAE", pageWidth / 2, pageHeight - 18, { align: "center" });
-    doc.setTextColor(0, 0, 0);
-  }
-
-  drawPageHeader();
-  drawPageFooter();
-
-  function ensureSpace(minHeight = 24) {
-    if (y + minHeight > pageHeight - PAGE_MARGIN) {
-      doc.addPage();
-      drawPageHeader();
-      drawPageFooter();
-      y = PAGE_MARGIN + TOP_OFFSET;
-    }
-  }
-
-  function drawTextBlock(text, options = {}) {
-    const {
-      fontSize = 11,
-      fontStyle = "normal",
-      lineHeight = 1.5,
-      spaceAfter = 10,
-      indent = 0,
-    } = options;
-
-    const clean = normalizeInlineText(text);
-    if (!clean) {
-      y += spaceAfter;
-      return;
-    }
-
-    doc.setFont("helvetica", fontStyle);
-    doc.setFontSize(fontSize);
-
-    const maxWidth = Math.max(80, contentWidth - indent);
-    const lines = doc.splitTextToSize(clean, maxWidth);
-    const lineHeightPt = fontSize * lineHeight;
-
-    for (const line of lines) {
-      ensureSpace(lineHeightPt + 4);
-      doc.setFont("helvetica", fontStyle);
-      doc.setFontSize(fontSize);
-      doc.setTextColor(30, 41, 59);
-      doc.text(line, PAGE_MARGIN + indent, y);
-      y += lineHeightPt;
-    }
-
-    y += spaceAfter;
-  }
-
-  function drawHeading(text, level = 2) {
-    if (level <= 1) {
-      drawTextBlock(text, { fontSize: 18, fontStyle: "bold", lineHeight: 1.2, spaceAfter: 18 });
-      return;
-    }
-
-    if (level === 2) {
-      drawTextBlock(text, { fontSize: 14, fontStyle: "bold", lineHeight: 1.25, spaceAfter: 10 });
-      return;
-    }
-
-    if (level === 3) {
-      drawTextBlock(text, { fontSize: 12, fontStyle: "bold", lineHeight: 1.3, spaceAfter: 8 });
-      return;
-    }
-
-    drawTextBlock(text, { fontSize: 11, fontStyle: "bold", lineHeight: 1.35, spaceAfter: 6 });
-  }
-
-  function drawList(items, options = {}) {
-    const listItems = Array.isArray(items) ? items : [];
-    listItems.forEach((item) => {
-      drawTextBlock(`- ${item}`, {
-        fontSize: options.fontSize || 11,
-        lineHeight: options.lineHeight || 1.45,
-        spaceAfter: options.spaceAfter ?? 6,
-        indent: options.indent || 12,
-      });
-    });
-  }
-
-  function drawStepBlock(block) {
-    const title = normalizeInlineText(block.stepLabel || "Paso");
-    const checkboxSize = 12;
-    const titleIndent = 18;
-    const titleFontSize = 12;
-    const titleLineHeight = titleFontSize * 1.3;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(titleFontSize);
-    const titleLines = doc.splitTextToSize(title, Math.max(80, contentWidth - titleIndent));
-
-    ensureSpace((titleLines.length + 1) * titleLineHeight + 40);
-    doc.setDrawColor(51, 65, 85);
-    doc.setLineWidth(1);
-    doc.rect(PAGE_MARGIN, y + 2, checkboxSize, checkboxSize);
-
-    titleLines.forEach((line) => {
-      ensureSpace(titleLineHeight + 4);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(titleFontSize);
-      doc.setTextColor(30, 41, 59);
-      doc.text(line, PAGE_MARGIN + titleIndent, y);
-      y += titleLineHeight;
-    });
-
-    y += 2;
-
-    if (block.description) {
-      drawTextBlock(block.description, { fontSize: 11, lineHeight: 1.5, spaceAfter: 6, indent: titleIndent });
-    }
-
-    if (block.note) {
-      drawTextBlock(`Nota: ${block.note}`, { fontSize: 10, lineHeight: 1.45, spaceAfter: 8, indent: titleIndent });
-    }
-
-    if (block.actions?.length) {
-      drawTextBlock("Acciones", { fontSize: 10, fontStyle: "bold", lineHeight: 1.25, spaceAfter: 4, indent: titleIndent });
-      drawList(block.actions, { indent: titleIndent + 6, spaceAfter: 4 });
-    }
-
-    if (block.condition) {
-      drawTextBlock(block.condition.title, {
-        fontSize: 10,
-        fontStyle: "bold",
-        lineHeight: 1.25,
-        spaceAfter: 4,
-        indent: titleIndent,
-      });
-      drawList(block.condition.actions || [], { indent: titleIndent + 6, spaceAfter: 4 });
-    }
-
-    if (block.criteria?.length) {
-      drawTextBlock("Criterios especiales", {
-        fontSize: 10,
-        fontStyle: "bold",
-        lineHeight: 1.25,
-        spaceAfter: 4,
-        indent: titleIndent,
-      });
-      drawList(
-        block.criteria.map((criterion) =>
-          criterion.description ? `${criterion.title}: ${criterion.description}` : criterion.title
-        ),
-        { indent: titleIndent + 6, spaceAfter: 4 }
-      );
-    }
-
-    if (block.files?.length) {
-      drawTextBlock("Archivos descargables", {
-        fontSize: 10,
-        fontStyle: "bold",
-        lineHeight: 1.25,
-        spaceAfter: 4,
-        indent: titleIndent,
-      });
-      drawList(block.files, { indent: titleIndent + 6, spaceAfter: 4 });
-    }
-
-    y += 10;
-  }
-
-  doc.setProperties({ title: normalizeInlineText(documentTitle) || "Documento" });
-  drawHeading(documentTitle, 1);
-
-  for (const block of blocks) {
-    if (block.type === "heading") {
-      drawHeading(block.text, Number(block.level || 2));
-      continue;
-    }
-
-    if (block.type === "paragraph") {
-      drawTextBlock(block.text, {
-        fontSize: block.fontSize || 11,
-        fontStyle: block.fontStyle || "normal",
-        lineHeight: block.lineHeight || 1.5,
-        spaceAfter: block.spaceAfter ?? 10,
-        indent: block.indent || 0,
-      });
-      continue;
-    }
-
-    if (block.type === "list") {
-      drawList(block.items, block);
-      continue;
-    }
-
-    if (block.type === "step") {
-      drawStepBlock(block);
-      y += block.after ?? 0;
-      continue;
-    }
-
-    if (block.type === "spacer") {
-      y += block.height ?? 8;
-    }
-  }
-
-  return doc;
+        }
+      >
+        <form
+          id={formId}
+          className="grid gap-5 px-5 pb-6 pt-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:px-7"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onConfirm();
+          }}
+        >
+          <p className="text-sm leading-5 text-ds-n-700 md:col-span-2">
+            Todos los campos son opcionales: los que queden vacíos salen como una línea en blanco para completar a mano.
+          </p>
+          <div className="md:col-span-2">
+            <label htmlFor={`${baseId}-escuela`} className={LABEL_CLASS}>
+              Escuela
+            </label>
+            <input
+              id={`${baseId}-escuela`}
+              data-autofocus
+              type="text"
+              autoComplete="organization"
+              value={fields.escuela}
+              onChange={(event) => onChange("escuela", event.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label htmlFor={`${baseId}-fecha`} className={LABEL_CLASS}>
+              Fecha
+            </label>
+            <input
+              id={`${baseId}-fecha`}
+              type="date"
+              value={fields.fecha}
+              onChange={(event) => onChange("fecha", event.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div>
+            <label htmlFor={`${baseId}-hora`} className={LABEL_CLASS}>
+              Hora
+            </label>
+            <input
+              id={`${baseId}-hora`}
+              type="time"
+              value={fields.hora}
+              onChange={(event) => onChange("hora", event.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label htmlFor={`${baseId}-profesional`} className={LABEL_CLASS}>
+              Profesional que interviene
+            </label>
+            <input
+              id={`${baseId}-profesional`}
+              type="text"
+              autoComplete="name"
+              value={fields.profesional}
+              onChange={(event) => onChange("profesional", event.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+        </form>
+      </Sheet>
+    </div>,
+    document.body
+  );
 }
 
 export default function ProtocolStepsPdfActions({
   documentTitle,
   filename,
   blocks = [],
+  ejeNumero = null,
+  ejeNombre = "",
+  titulo = "",
   disabled = false,
+  variant = "default",
 }) {
-  const logoDataRef = useRef(null);
+  const logoRef = useRef(null);
+  const [pendingAction, setPendingAction] = useState(null);
+  const [fields, setFields] = useState({ escuela: "", fecha: "", hora: "", profesional: "" });
 
   useEffect(() => {
     const img = new Image();
@@ -533,38 +170,121 @@ export default function ProtocolStepsPdfActions({
       canvas.height = img.naturalHeight;
       const ctx = canvas.getContext("2d");
       ctx.drawImage(img, 0, 0);
-      logoDataRef.current = canvas.toDataURL("image/png");
+      logoRef.current = { data: canvas.toDataURL("image/png"), width: img.naturalWidth, height: img.naturalHeight };
     };
     img.src = "/logo-dae.png";
   }, []);
 
-  const handleDownload = () => {
-    if (disabled || !blocks.length) return;
-    const doc = createPdfDocument({ documentTitle, blocks, logoData: logoDataRef.current });
+  const isDisabled = disabled || !blocks.length;
+
+  const openDialog = (action) => {
+    if (isDisabled) return;
+    // Escuela y profesional se recuerdan; fecha y hora siempre arrancan en el momento actual
+    setFields({ ...readStoredFields(), ...getNowFields() });
+    setPendingAction(action);
+  };
+
+  const getDocumentOptions = () => ({
+    blocks,
+    ejeNumero,
+    ejeNombre,
+    titulo: titulo || documentTitle,
+    fields,
+  });
+
+  const downloadPdf = () => {
+    const doc = createProtocolPdf({ ...getDocumentOptions(), logo: logoRef.current });
     doc.save(filename);
   };
 
-  const handlePrint = () => {
-    if (disabled || !blocks.length) return;
+  const printDocument = () => {
+    // Se abre dentro del gesto del usuario (envío del formulario) para que el navegador no la bloquee
     const printWindow = window.open("", "_blank", "width=900,height=700");
-
     if (!printWindow) {
-      const doc = createPdfDocument({ documentTitle, blocks, logoData: logoDataRef.current });
-      doc.save(filename);
+      downloadPdf();
       return;
     }
-
     printWindow.document.open();
-    printWindow.document.write(buildPrintableHtml({ documentTitle, blocks }));
+    printWindow.document.write(buildPrintableHtml({ ...getDocumentOptions(), logoUrl: `${window.location.origin}/logo-dae.png` }));
     printWindow.document.close();
   };
+
+  const handleConfirm = () => {
+    storeFields(fields);
+    if (pendingAction === "print") printDocument();
+    else downloadPdf();
+    setPendingAction(null);
+  };
+
+  const dialog = pendingAction ? (
+    <DocumentDataDialog
+      action={pendingAction}
+      fields={fields}
+      onChange={(key, value) => setFields((previous) => ({ ...previous, [key]: value }))}
+      onCancel={() => setPendingAction(null)}
+      onConfirm={handleConfirm}
+    />
+  ) : null;
+
+  const handleDownload = () => openDialog("download");
+  const handlePrint = () => openDialog("print");
+
+  const outline =
+    "flex items-center justify-center gap-2 rounded-md border-2 border-ds-navy-900 bg-white text-sm font-bold text-ds-navy-900 transition-colors hover:bg-ds-navy-100 focus-visible:shadow-ds-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
+
+  if (variant === "icons") {
+    return (
+      <>
+        <button type="button" onClick={handleDownload} disabled={isDisabled} aria-label="Descargar PDF" className={`${outline} h-11 w-11`}>
+          <Download size={20} strokeWidth={2} aria-hidden="true" />
+        </button>
+        <button type="button" onClick={handlePrint} disabled={isDisabled} aria-label="Imprimir PDF" className={`${outline} h-11 w-11`}>
+          <Printer size={20} strokeWidth={2} aria-hidden="true" />
+        </button>
+        {dialog}
+      </>
+    );
+  }
+
+  if (variant === "download") {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={handleDownload}
+          disabled={isDisabled}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-ds-navy-900 px-5 text-sm font-bold text-white hover:bg-ds-navy-800 focus-visible:shadow-ds-focus focus-visible:outline-none disabled:opacity-50 sm:w-auto"
+        >
+          <Download size={18} strokeWidth={2} aria-hidden="true" />
+          Descargar PDF
+        </button>
+        {dialog}
+      </>
+    );
+  }
+
+  if (variant === "card" || variant === "footer") {
+    return (
+      <div className={variant === "card" ? "grid grid-cols-2 gap-2" : "flex gap-3"}>
+        <button type="button" onClick={handleDownload} disabled={isDisabled} className={`${outline} h-11 px-3 ${variant === "footer" ? "flex-1 md:flex-none md:px-4" : ""}`}>
+          <Download size={18} strokeWidth={2} aria-hidden="true" />
+          Descargar PDF
+        </button>
+        <button type="button" onClick={handlePrint} disabled={isDisabled} className={`${outline} h-11 px-3 ${variant === "footer" ? "flex-1 md:flex-none md:px-4" : ""}`}>
+          <Printer size={18} strokeWidth={2} aria-hidden="true" />
+          Imprimir PDF
+        </button>
+        {dialog}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-wrap gap-2">
       <button
         type="button"
         onClick={handleDownload}
-        disabled={disabled || !blocks.length}
+        disabled={isDisabled}
         className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold tracking-tight text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
       >
         Descargar PDF
@@ -572,11 +292,12 @@ export default function ProtocolStepsPdfActions({
       <button
         type="button"
         onClick={handlePrint}
-        disabled={disabled || !blocks.length}
+        disabled={isDisabled}
         className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold tracking-tight text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
       >
         Imprimir PDF
       </button>
+      {dialog}
     </div>
   );
 }
