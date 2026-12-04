@@ -223,6 +223,16 @@ svg {
     outline: none !important;
   }
 
+  /* Recursos y contactos: se imprime solo la tabla de contactos (sin header ni footer del sitio) */
+  body:has([data-contacts-print]) {
+    background: #fff;
+  }
+
+  body:has([data-contacts-print]) > header,
+  body:has([data-contacts-print]) > footer {
+    display: none !important;
+  }
+
   [data-print-document] :is(h1, h2, h3) {
     break-after: avoid;
     page-break-after: avoid;

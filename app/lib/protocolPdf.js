@@ -8,6 +8,7 @@ const NAVY = "#272B5A";
 const LILAC = "#B4ADD6";
 const LINE_SOFT = "#DCE1EC";
 const LINE_FIELD = "#9AA0C0";
+const MUTED_TEXT = "#4A5168";
 const LINE_IDLE = "#C9D0E0";
 const NOTE_BG = "#EEF1F8";
 const NOTE_BAR = "#FFCD37";
@@ -40,6 +41,21 @@ const CLOSING_NOTE =
   "Recordá: cada activación debe quedar debidamente registrada en el sistema de Gestión Educativa Integral (GEI) dentro de un plazo máximo de 48 horas hábiles.";
 const CLOSING_HIGHLIGHT = "48 horas hábiles.";
 const SIGNATURE_LABELS = ["Firma del profesional que interviene", "Aclaración"];
+// Firma manuscrita (opcional) sobre la línea "Firma del profesional que interviene"
+const SIGNATURE_MAX_WIDTH = 160;
+const SIGNATURE_MAX_HEIGHT = 60;
+const SIGNATURE_LINE_OFFSET = 52;
+// Tope de ampliación: 1 px de la imagen = 0,75 pt (tamaño real de pantalla a densidad 1)
+const SIGNATURE_MAX_UPSCALE = 0.75;
+// Aclaración sobre la línea "Aclaración": nombre (10 pt) y, si hay, cargo (9 pt) en una segunda línea
+const CLARIFICATION_NAME = { size: 10, lineHeight: 13 };
+const CLARIFICATION_ROLE = { size: 9, lineHeight: 12 };
+const SIGNATURE_INSET = 4;
+
+// Solo se acepta un PNG en dataURL (lo que genera el campo de firma)
+function sanitizeSignature(value) {
+  return typeof value === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(value) ? value : null;
+}
 
 export function normalizeInlineText(text) {
   return String(text || "")
@@ -83,7 +99,7 @@ function labelTextColor(theme) {
 }
 
 // Datos comunes a PDF e impresión: avance, paso siguiente y textos del encabezado
-function prepareDocument({ blocks, ejeNumero, ejeNombre, titulo, fields }) {
+function prepareDocument({ blocks, ejeNumero, ejeNombre, titulo, fields, signature }) {
   const steps = blocks.filter((block) => block.type === "step");
   const total = steps.length;
   const completed = steps.filter((block) => block.completed).length;
@@ -108,7 +124,9 @@ function prepareDocument({ blocks, ejeNumero, ejeNombre, titulo, fields }) {
       fecha: formatIsoDate(fields?.fecha),
       hora: /^\d{2}:\d{2}/.test(String(fields?.hora || "")) ? String(fields.hora).slice(0, 5) : "",
       profesional: normalizeInlineText(fields?.profesional),
+      cargo: normalizeInlineText(fields?.cargo),
     },
+    signature: sanitizeSignature(signature),
   };
 }
 
@@ -439,6 +457,35 @@ export function createProtocolPdf(options) {
     }
   }
 
+  function signatureImageSize() {
+    if (!data.signature) return null;
+    try {
+      const { width, height } = doc.getImageProperties(data.signature);
+      if (!width || !height) return null;
+      // Se achica para entrar en el recuadro; una firma muy chica no se agranda (quedaría pixelada y gruesa)
+      const scale = Math.min(SIGNATURE_MAX_WIDTH / width, SIGNATURE_MAX_HEIGHT / height, SIGNATURE_MAX_UPSCALE);
+      return { width: width * scale, height: height * scale };
+    } catch {
+      return null;
+    }
+  }
+
+  // Aclaración automática: nombre del profesional y, si hay, su cargo. Sin nombre no se imprime nada.
+  function clarificationLines(maxWidth) {
+    const { profesional, cargo } = data.fields;
+    if (!profesional) return null;
+    const rows = [];
+    const addLines = (text, style, color) => {
+      setFont("normal", style.size);
+      doc.splitTextToSize(text, maxWidth).forEach((line) => rows.push({ text: line, size: style.size, lineHeight: style.lineHeight, color }));
+    };
+    addLines(profesional, CLARIFICATION_NAME, NAVY);
+    if (cargo) addLines(cargo, CLARIFICATION_ROLE, MUTED_TEXT);
+    // Alto desde la base de la última línea hasta el tope de la primera (entre bases: interlineado de la de abajo)
+    const height = rows.slice(1).reduce((sum, row) => sum + row.lineHeight, 0) + rows[0].size;
+    return { rows, height };
+  }
+
   function closingRows() {
     setFont("bolditalic", 10.5);
     const lines = doc.splitTextToSize(CLOSING_NOTE, contentWidth - 40);
@@ -476,20 +523,47 @@ export function createProtocolPdf(options) {
       },
     };
 
+    // Con firma, la imagen va sobre la primera línea (proporción respetada, máx. 160 × 60 pt); con aclaración,
+    // el nombre (y el cargo) van sobre la segunda, a la misma altura base. La fila crece lo necesario para no
+    // tocar la nota de arriba. Sin firma ni nombre: mismas medidas de siempre.
+    const gap = 30;
+    const columnWidth = (contentWidth - gap) / 2;
+    const image = signatureImageSize();
+    const clarification = clarificationLines(columnWidth - SIGNATURE_INSET);
+    const lineOffset = Math.max(
+      SIGNATURE_LINE_OFFSET,
+      image ? image.height + 7 : 0,
+      clarification ? clarification.height + 7 : 0
+    );
     const signature = {
-      height: 70,
+      height: lineOffset + 18,
       draw: (top) => {
-        const gap = 30;
-        const width = (contentWidth - gap) / 2;
+        const width = columnWidth;
         SIGNATURE_LABELS.forEach((label, index) => {
           const x = MARGIN_X + index * (width + gap);
           setDraw(LINE_FIELD);
           doc.setLineWidth(0.7);
-          doc.line(x, top + 52, x + width, top + 52);
+          doc.line(x, top + lineOffset, x + width, top + lineOffset);
           setFont("italic", 9);
           setText(NAVY);
-          doc.text(label, x, top + 66);
+          doc.text(label, x, top + lineOffset + 14);
         });
+        if (image) {
+          try {
+            doc.addImage(data.signature, "PNG", MARGIN_X + SIGNATURE_INSET, top + lineOffset - 3 - image.height, image.width, image.height);
+          } catch {}
+        }
+        if (clarification) {
+          // Se dibuja de abajo hacia arriba: la última línea apoya sobre la línea "Aclaración"
+          const x = MARGIN_X + width + gap + SIGNATURE_INSET;
+          let baseline = top + lineOffset - 4;
+          [...clarification.rows].reverse().forEach((row) => {
+            setFont("normal", row.size);
+            setText(row.color);
+            doc.text(row.text, x, baseline);
+            baseline -= row.lineHeight;
+          });
+        }
       },
     };
 
@@ -633,6 +707,24 @@ function progressHtml(data) {
   ).join("")}</div>`;
 }
 
+// Líneas de firma. Con firma y/o aclaración: dos columnas que crecen juntas y apoyan su contenido sobre la línea
+// (misma posición que en el PDF). Sin firma ni nombre: el marcado de siempre.
+function signaturesHtml(data) {
+  const { signature } = data;
+  const { profesional, cargo } = data.fields;
+  if (!signature && !profesional) {
+    return `<div class="signatures">${SIGNATURE_LABELS.map((label) => `<div>${escapeHtml(label)}</div>`).join("")}</div>`;
+  }
+  const [signatureLabel, clarificationLabel] = SIGNATURE_LABELS;
+  const signatureContent = signature ? `<img class="signature-img" src="${escapeHtml(signature)}" alt="Firma del profesional" />` : "";
+  const clarificationContent = profesional
+    ? `<span class="clarification-name">${escapeHtml(profesional)}</span>${cargo ? `<span class="clarification-role">${escapeHtml(cargo)}</span>` : ""}`
+    : "";
+  const column = (content, label) =>
+    `<div class="sig-col"><div class="sig-above">${content}</div><div class="sig-line">${escapeHtml(label)}</div></div>`;
+  return `<div class="signatures filled">${column(signatureContent, signatureLabel)}${column(clarificationContent, clarificationLabel)}</div>`;
+}
+
 export function buildPrintableHtml(options) {
   const data = prepareDocument(options);
   const logoUrl = options.logoUrl || "/logo-dae.png";
@@ -713,6 +805,14 @@ export function buildPrintableHtml(options) {
   .note mark { background: ${HIGHLIGHT}; color: inherit; }
   .signatures { display: flex; gap: 30pt; margin-top: 52pt; }
   .signatures div { flex: 1 1 0; border-top: 0.7pt solid ${LINE_FIELD}; padding-top: 5pt; font-style: italic; font-size: 9pt; }
+  .signatures.filled { margin-top: 0; align-items: stretch; }
+  .signatures.filled div { flex: none; border-top: 0; padding-top: 0; font-style: normal; font-size: inherit; }
+  .signatures.filled .sig-col { flex: 1 1 0; display: flex; flex-direction: column; }
+  .signatures.filled .sig-above { flex: 1 1 auto; min-height: ${SIGNATURE_LINE_OFFSET}pt; display: flex; flex-direction: column; justify-content: flex-end; padding: 7pt 0 3pt ${SIGNATURE_INSET}pt; }
+  .signatures.filled .sig-line { border-top: 0.7pt solid ${LINE_FIELD}; padding-top: 5pt; font-style: italic; font-size: 9pt; }
+  .signature-img { display: block; max-width: ${SIGNATURE_MAX_WIDTH}pt; max-height: ${SIGNATURE_MAX_HEIGHT}pt; width: auto; height: auto; }
+  .clarification-name { display: block; font-size: ${CLARIFICATION_NAME.size}pt; line-height: ${CLARIFICATION_NAME.lineHeight}pt; overflow-wrap: anywhere; }
+  .clarification-role { display: block; font-size: ${CLARIFICATION_ROLE.size}pt; line-height: ${CLARIFICATION_ROLE.lineHeight}pt; color: ${MUTED_TEXT}; overflow-wrap: anywhere; }
   @media screen { body { max-width: 210mm; margin: 0 auto; padding: 18mm; } .stripe, .footer { display: none; } }
 </style>
 </head>
@@ -734,7 +834,7 @@ export function buildPrintableHtml(options) {
     <div class="steps">${body}</div>
     <div class="closing">
       <div class="note">${closing}</div>
-      <div class="signatures">${SIGNATURE_LABELS.map((label) => `<div>${escapeHtml(label)}</div>`).join("")}</div>
+      ${signaturesHtml(data)}
     </div>
   </main>
   <script>

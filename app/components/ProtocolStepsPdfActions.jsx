@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, Printer } from "lucide-react";
 import Sheet from "./protocolos/Sheet";
+import SignaturePad from "./protocolos/SignaturePad";
 import { buildPrintableHtml, createProtocolPdf } from "../lib/protocolPdf";
 
 const STORAGE_KEY = "protocolos-pdf-datos";
@@ -31,19 +32,20 @@ function getNowFields() {
 function readStoredFields() {
   try {
     const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}");
-    return { escuela: String(stored.escuela ?? ""), profesional: String(stored.profesional ?? "") };
+    // Los datos guardados antes de agregar "cargo" no lo tienen: arranca vacío
+    return { escuela: String(stored.escuela ?? ""), profesional: String(stored.profesional ?? ""), cargo: String(stored.cargo ?? "") };
   } catch {
-    return { escuela: "", profesional: "" };
+    return { escuela: "", profesional: "", cargo: "" };
   }
 }
 
-function storeFields({ escuela, profesional }) {
+function storeFields({ escuela, profesional, cargo }) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ escuela, profesional }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ escuela, profesional, cargo }));
   } catch {}
 }
 
-function DocumentDataDialog({ action, fields, onChange, onCancel, onConfirm }) {
+function DocumentDataDialog({ action, fields, onChange, signature, onSignatureChange, onCancel, onConfirm }) {
   const baseId = useId();
   const formId = `${baseId}-form`;
   const actionLabel = ACTION_LABELS[action];
@@ -141,6 +143,24 @@ function DocumentDataDialog({ action, fields, onChange, onCancel, onConfirm }) {
               className={INPUT_CLASS}
             />
           </div>
+          <div className="md:col-span-2">
+            <label htmlFor={`${baseId}-cargo`} className={LABEL_CLASS}>
+              Cargo o función
+            </label>
+            <input
+              id={`${baseId}-cargo`}
+              type="text"
+              autoComplete="organization-title"
+              maxLength={80}
+              placeholder="Ej.: Directivo, Equipo de orientación"
+              value={fields.cargo}
+              onChange={(event) => onChange("cargo", event.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+          <div className="md:col-span-2">
+            <SignaturePad value={signature} onChange={onSignatureChange} />
+          </div>
         </form>
       </Sheet>
     </div>,
@@ -160,7 +180,9 @@ export default function ProtocolStepsPdfActions({
 }) {
   const logoRef = useRef(null);
   const [pendingAction, setPendingAction] = useState(null);
-  const [fields, setFields] = useState({ escuela: "", fecha: "", hora: "", profesional: "" });
+  const [fields, setFields] = useState({ escuela: "", fecha: "", hora: "", profesional: "", cargo: "" });
+  // Firma (PNG en dataURL): solo vive mientras el diálogo está abierto; nunca se guarda en ningún storage
+  const [signature, setSignature] = useState(null);
 
   useEffect(() => {
     const img = new Image();
@@ -179,8 +201,9 @@ export default function ProtocolStepsPdfActions({
 
   const openDialog = (action) => {
     if (isDisabled) return;
-    // Escuela y profesional se recuerdan; fecha y hora siempre arrancan en el momento actual
+    // Escuela, profesional y cargo se recuerdan; fecha y hora siempre arrancan en el momento actual
     setFields({ ...readStoredFields(), ...getNowFields() });
+    setSignature(null);
     setPendingAction(action);
   };
 
@@ -190,6 +213,7 @@ export default function ProtocolStepsPdfActions({
     ejeNombre,
     titulo: titulo || documentTitle,
     fields,
+    signature,
   });
 
   const downloadPdf = () => {
@@ -213,6 +237,12 @@ export default function ProtocolStepsPdfActions({
     storeFields(fields);
     if (pendingAction === "print") printDocument();
     else downloadPdf();
+    setSignature(null);
+    setPendingAction(null);
+  };
+
+  const closeDialog = () => {
+    setSignature(null);
     setPendingAction(null);
   };
 
@@ -221,7 +251,9 @@ export default function ProtocolStepsPdfActions({
       action={pendingAction}
       fields={fields}
       onChange={(key, value) => setFields((previous) => ({ ...previous, [key]: value }))}
-      onCancel={() => setPendingAction(null)}
+      signature={signature}
+      onSignatureChange={setSignature}
+      onCancel={closeDialog}
       onConfirm={handleConfirm}
     />
   ) : null;

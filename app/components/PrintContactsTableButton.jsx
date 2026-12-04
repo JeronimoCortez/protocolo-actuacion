@@ -1,5 +1,8 @@
 "use client";
 
+import { Printer } from "lucide-react";
+import { CONTACTS_TABLE_COLUMNS, CONTACTS_TABLE_FOOTER, getContactTableRows, getContactsTableSubtitle } from "../lib/contactsTable";
+
 function escapeHtml(text) {
   return String(text || "")
     .replace(/&/g, "&amp;")
@@ -9,57 +12,21 @@ function escapeHtml(text) {
     .replace(/'/g, "&#39;");
 }
 
-function extractField(details, keys) {
-  for (const key of keys) {
-    const value = details?.[key];
-    if (value === null || value === undefined || value === "") continue;
-    if (Array.isArray(value)) {
-      const joined = value.filter(Boolean).map(String).join(", ");
-      if (joined) return joined;
-      continue;
-    }
-    if (typeof value === "string" || typeof value === "number") {
-      return String(value);
-    }
-  }
-  return "";
-}
-
-function buildContactRows(contacts) {
-  return contacts.map((contact) => ({
-    name: contact.name || "",
-    subtitle: contact.subtitle || "",
-    phone: extractField(contact.details, [
-      "telefono",
-      "telefonos",
-      "numero",
-      "numeros",
-      "whatsapp",
-    ]),
-    email: extractField(contact.details, [
-      "correo",
-      "correos",
-      "email",
-      "mail",
-    ]),
-    address: extractField(contact.details, ["direccion"]),
-  }));
-}
-
+// Mismo diseño que el PDF: A4 horizontal, fondo blanco, texto negro y bordes grises.
+// La fila de títulos se repite en cada hoja (thead) y las filas no se cortan entre hojas.
 function buildPrintHtml(contacts, title) {
-  const rows = buildContactRows(contacts);
+  const rows = getContactTableRows(contacts);
   const escapedTitle = escapeHtml(title);
-  const date = new Date().toLocaleDateString("es-AR");
-  const dash = '<span class="no-data">-</span>';
+  const footer = escapeHtml(CONTACTS_TABLE_FOOTER);
+  const logoUrl = `${window.location.origin}/logo-dae.png`;
 
   const tableRows = rows
     .map(
       (row) => `<tr>
         <td class="col-name">${escapeHtml(row.name)}</td>
-        <td class="col-cat">${escapeHtml(row.subtitle)}</td>
-        <td class="col-phone">${escapeHtml(row.phone) || dash}</td>
-        <td class="col-email">${escapeHtml(row.email) || dash}</td>
-        <td class="col-addr">${escapeHtml(row.address) || dash}</td>
+        <td>${escapeHtml(row.phone)}</td>
+        <td class="col-link">${escapeHtml(row.emailOrLink)}</td>
+        <td>${escapeHtml(row.address)}</td>
       </tr>`
     )
     .join("");
@@ -71,118 +38,73 @@ function buildPrintHtml(contacts, title) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapedTitle}</title>
     <style>
-      @page { size: A4 landscape; margin: 10mm 12mm; }
+      @page {
+        size: A4 landscape;
+        margin: 12mm 14mm 16mm;
+        @bottom-left { content: "${footer}"; font: 7.5pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #5a5a5a; }
+        @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 7.5pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #5a5a5a; }
+      }
+      * { box-sizing: border-box; }
       html, body {
         margin: 0;
         padding: 0;
-        width: 100%;
         background: #fff;
-        color: #1e293b;
+        color: #111;
         font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-        font-size: 11px;
-        line-height: 1.4;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      .print-header {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 4px;
-      }
-      .print-header-logo { width: 120px; height: auto; }
-      .print-header-sep {
-        border: none;
-        border-top: 1px solid #e2e8f0;
-        margin: 0 0 10px;
-      }
-      h1 {
-        margin: 0 0 4px;
-        font-size: 15px;
-        font-weight: 700;
-        color: #0f172a;
-        letter-spacing: -0.02em;
-      }
-      .meta {
-        margin: 0 0 10px;
-        font-size: 9px;
-        color: #64748b;
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 9px;
-        line-height: 1.35;
-      }
+      .top img { display: block; height: 24pt; width: auto; }
+      .top { padding-bottom: 8pt; border-bottom: 0.5pt solid #c8c8c8; margin-bottom: 14pt; }
+      h1 { margin: 0; font-size: 16pt; line-height: 20pt; font-weight: 700; color: #111; }
+      .meta { margin: 3pt 0 12pt; font-size: 9pt; color: #5a5a5a; }
+      table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8.5pt; line-height: 1.35; }
+      thead { display: table-header-group; }
       th {
-        background: #f1f5f9;
-        color: #0f172a;
+        background: #e5e5e5;
+        color: #111;
+        font-size: 7.5pt;
         font-weight: 700;
-        text-align: left;
-        padding: 5px 6px;
-        border: 1px solid #cbd5e1;
-        font-size: 8px;
-        text-transform: uppercase;
         letter-spacing: 0.04em;
-        white-space: nowrap;
+        text-align: left;
+        text-transform: uppercase;
+        padding: 6pt;
       }
-      td {
-        padding: 4px 6px;
-        border: 1px solid #e2e8f0;
-        vertical-align: top;
-        color: #334155;
-        word-break: break-word;
-      }
-      tr:nth-child(even) td { background: #f8fafc; }
-      .no-data { color: #94a3b8; }
-      .col-name { width: 22%; font-weight: 600; color: #0f172a; }
-      .col-cat  { width: 22%; }
-      .col-phone { width: 16%; }
-      .col-email { width: 20%; }
-      .col-addr  { width: 20%; }
-      .print-footer {
-        text-align: center;
-        font-size: 8px;
-        color: #64748b;
-        margin-top: 10px;
-      }
-      @media print {
-        table { page-break-inside: auto; }
-        tr { page-break-inside: avoid; }
-        thead { display: table-header-group; }
-      }
+      td { padding: 6pt; border-bottom: 0.5pt solid #c8c8c8; vertical-align: top; overflow-wrap: anywhere; }
+      tr { break-inside: avoid; page-break-inside: avoid; }
+      .col-name { font-weight: 700; }
+      col.name, col.link { width: 30%; }
+      col.phone { width: 17%; }
+      col.address { width: 23%; }
+      @media screen { body { max-width: 297mm; margin: 0 auto; padding: 12mm 14mm; } }
     </style>
   </head>
   <body>
-    <div class="print-header">
-      <img src="/logo-dae.png" alt="Logo DAE" class="print-header-logo" />
-    </div>
-    <hr class="print-header-sep" />
+    <div class="top"><img id="logo" src="${escapeHtml(logoUrl)}" alt="DGE · Dirección de Acompañamiento Escolar" /></div>
     <h1>${escapedTitle}</h1>
-    <p class="meta">${contacts.length} contacto${contacts.length === 1 ? "" : "s"} &middot; Generado el ${date}</p>
+    <p class="meta">${escapeHtml(getContactsTableSubtitle(rows.length))}</p>
     <table>
+      <colgroup><col class="name" /><col class="phone" /><col class="link" /><col class="address" /></colgroup>
       <thead>
-        <tr>
-          <th>Nombre</th>
-          <th>Categoria</th>
-          <th>Telefono</th>
-          <th>Correo</th>
-          <th>Direccion</th>
-        </tr>
+        <tr>${CONTACTS_TABLE_COLUMNS.map((column) => `<th scope="col">${escapeHtml(column)}</th>`).join("")}</tr>
       </thead>
       <tbody>
         ${tableRows}
       </tbody>
     </table>
-    <div class="print-footer">PROTOCOLO DE ACTUACION - DAE</div>
     <script>
-      window.addEventListener("load", function() {
-        setTimeout(function() {
-          window.focus();
-          window.print();
-        }, 200);
-      });
-      window.addEventListener("afterprint", function() { window.close(); });
+      (function () {
+        var printed = false;
+        function go() {
+          if (printed) return;
+          printed = true;
+          setTimeout(function () { window.focus(); window.print(); }, 150);
+        }
+        var logo = document.getElementById("logo");
+        if (!logo || logo.complete) go();
+        else { logo.addEventListener("load", go); logo.addEventListener("error", go); }
+        window.addEventListener("afterprint", function () { window.close(); });
+      })();
     </script>
   </body>
 </html>`;
@@ -192,6 +114,9 @@ export default function PrintContactsTableButton({
   contacts = [],
   title = "Contactos",
   label = "Imprimir tabla",
+  variant = "default",
+  className = "",
+  disabled = false,
 }) {
   const handlePrint = () => {
     if (!contacts.length) return;
@@ -204,13 +129,29 @@ export default function PrintContactsTableButton({
     printWindow.document.close();
   };
 
+  if (variant === "icon") {
+    return (
+      <button
+        type="button"
+        onClick={handlePrint}
+        disabled={disabled || !contacts.length}
+        aria-label={label}
+        title={label}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border-[1.5px] border-ds-n-300 bg-white text-ds-navy-900 transition-colors hover:bg-ds-navy-50 focus-visible:shadow-ds-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+      >
+        <Printer size={20} strokeWidth={2} aria-hidden="true" />
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
       onClick={handlePrint}
-      disabled={!contacts.length}
-      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold tracking-tight text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+      disabled={disabled || !contacts.length}
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-md border-2 border-ds-navy-900 bg-white px-4 text-[15px] font-bold leading-5 text-ds-navy-900 transition-colors hover:bg-ds-navy-100 focus-visible:relative focus-visible:z-10 focus-visible:shadow-ds-focus focus-visible:outline-none active:bg-ds-n-200 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${className}`}
     >
+      <Printer size={20} strokeWidth={2} aria-hidden="true" />
       {label}
     </button>
   );
