@@ -1,19 +1,15 @@
-import { BookOpenText, Clock, ListOrdered, Scale } from "lucide-react";
+import { Clock, ListOrdered, Scale } from "lucide-react";
 import Breadcrumbs from "../Breadcrumbs";
-import { SECTION_COLORS } from "../brandIcons";
+import { SectionIcon } from "../brandIcons";
 
-// Cuadrado del Marco Teórico (color "bibliografía" del sistema de iconos); `small` para la barra compacta
-export function MarcoTeoricoMark({ small = false }) {
+// Icono oficial del Marco Teórico (círculo naranja con asterisco). Por defecto 40px mobile / 56px desktop;
+// `small` para la barra compacta y `className` para otros tamaños.
+export function MarcoTeoricoMark({ small = false, className }) {
   return (
-    <span
-      aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center text-ds-navy-900 ${
-        small ? "h-8 w-8 rounded-md" : "h-12 w-12 rounded-lg md:h-16 md:w-16"
-      }`}
-      style={{ backgroundColor: SECTION_COLORS.orange }}
-    >
-      <BookOpenText className={small ? "h-5 w-5" : "h-7 w-7 md:h-9 md:w-9"} strokeWidth={2.2} />
-    </span>
+    <SectionIcon
+      type="bibliografia"
+      className={className ?? (small ? "h-8 w-8" : "h-10 w-10 md:h-14 md:w-14")}
+    />
   );
 }
 
