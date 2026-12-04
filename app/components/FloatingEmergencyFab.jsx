@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Phone, X } from "lucide-react";
 import { quickAccess as defaultQuickAccess } from "../data/home";
+import BackToTopButton from "./BackToTopButton";
 import CallConfirmDialog from "./CallConfirmDialog";
 import QuickAccessPanel, { QUICK_ACCESS_PANEL_ID } from "./QuickAccessPanel";
 
@@ -22,7 +23,10 @@ function useIsMobile() {
   return isMobile;
 }
 
-export default function FloatingEmergencyFab({ quickAccess = defaultQuickAccess }) {
+// showBackToTop: agrega "Volver arriba" sobre el FAB (páginas de lectura larga).
+// raised: lleva la columna por encima de las hojas modales (z-110) para que Emergencia siga a mano;
+// onOpen avisa al abrir el acceso rápido para que la página cierre su hoja.
+export default function FloatingEmergencyFab({ quickAccess = defaultQuickAccess, showBackToTop = false, raised = false, onOpen }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const [confirmation, setConfirmation] = useState(null); // null | "911" | "medica" | "dae"
   const quickAccessItems = Array.isArray(quickAccess) ? quickAccess : defaultQuickAccess;
@@ -111,8 +115,13 @@ export default function FloatingEmergencyFab({ quickAccess = defaultQuickAccess 
         <CallConfirmDialog item={confirmationItem} onCancel={closeConfirmation} onCall={handleCall} />
       ) : null}
 
-      {/* Columna fija del FAB de emergencia */}
-      <div className="pointer-events-none fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-3 md:bottom-8 md:right-8">
+      {/* Columna fija: Volver arriba (opcional) encima del FAB, separados 12px */}
+      <div
+        className={`pointer-events-none fixed bottom-[calc(16px+env(safe-area-inset-bottom))] right-4 flex flex-col items-end gap-3 md:bottom-8 md:right-8 ${
+          raised ? "z-[120]" : "z-40"
+        }`}
+      >
+        {showBackToTop ? <BackToTopButton hidden={panelOpen || raised} /> : null}
         {/* Halo estático (::before) a 5px del botón; se oculta al presionar, con foco y con el panel abierto */}
         <button
           ref={fabRef}
@@ -121,7 +130,14 @@ export default function FloatingEmergencyFab({ quickAccess = defaultQuickAccess 
           aria-haspopup="dialog"
           aria-expanded={panelOpen}
           aria-controls={QUICK_ACCESS_PANEL_ID}
-          onClick={() => (panelOpen ? closePanel(false) : setPanelOpen(true))}
+          onClick={() => {
+            if (panelOpen) {
+              closePanel(false);
+              return;
+            }
+            onOpen?.();
+            setPanelOpen(true);
+          }}
           type="button"
         >
           {panelOpen ? (

@@ -3,6 +3,10 @@ module.exports = {
   content: ["./app/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
+      screens: {
+        // Tabla del Marco Teórico como tarjetas: solo en pantalla (<768px), nunca en la hoja impresa
+        "table-cards": { raw: "screen and (max-width: 767px)" },
+      },
       fontFamily: {
         // Tipografía institucional: Helvetica (+ sus variables)
         sans: ['"Helvetica Neue"', "Helvetica", "Arial", "sans-serif"],

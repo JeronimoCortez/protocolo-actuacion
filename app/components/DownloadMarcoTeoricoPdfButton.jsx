@@ -3,6 +3,7 @@
 import { useRef, useEffect } from "react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { Download } from "lucide-react";
 
 const PAGE_MARGIN = 44;
 const TOP_OFFSET = 20;
@@ -25,6 +26,8 @@ export default function DownloadMarcoTeoricoPdfButton({
   blocks = [],
   title = "Marco Teórico General",
   filename = "marco-teorico-general.pdf",
+  // "icon": botón cuadrado de 44px (barra compacta en mobile)
+  variant = "default",
 }) {
   const logoDataRef = useRef(null);
 
@@ -182,12 +185,26 @@ export default function DownloadMarcoTeoricoPdfButton({
     doc.save(filename);
   };
 
+  if (variant === "icon") {
+    return (
+      <button
+        type="button"
+        onClick={handleDownload}
+        aria-label="Descargar Marco Teórico"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border-[1.5px] border-ds-n-300 bg-white text-ds-navy-900 transition-colors hover:bg-ds-navy-50 focus-visible:shadow-ds-focus focus-visible:outline-none motion-reduce:transition-none"
+      >
+        <Download size={20} strokeWidth={2} aria-hidden="true" />
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
       onClick={handleDownload}
-      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold tracking-tight text-slate-700 transition hover:bg-slate-50"
+      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-ds-navy-900 px-4 text-[15px] font-bold text-white transition-colors hover:bg-ds-navy-800 focus-visible:shadow-ds-focus focus-visible:outline-none motion-reduce:transition-none sm:w-auto"
     >
+      <Download size={20} strokeWidth={2} aria-hidden="true" />
       Descargar Marco Teórico
     </button>
   );

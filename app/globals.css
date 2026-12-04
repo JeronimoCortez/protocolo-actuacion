@@ -72,11 +72,14 @@
 
   /* Alto total del header sticky (barra + franja de ejes); usar para sticky top y scroll-margin-top */
   --header-h: 100px;
+  /* Alto de la barra compacta del Marco Teórico (incluye la barra de progreso) */
+  --mt-compact-h: 56px;
 }
 
 @media (min-width: 1280px) {
   :root {
     --header-h: 112px;
+    --mt-compact-h: 60px;
   }
 }
 
@@ -189,4 +192,80 @@ body {
 
 svg {
   display: block;
+}
+
+/* Marco Teórico impreso con Ctrl+P: versión lineal, solo el artículo, en blanco y negro.
+   (El botón "Imprimir" usa su propia ventana con reglas equivalentes, en PrintSectionButton.) */
+@media print {
+  body:has([data-print-document]) {
+    background: #fff;
+  }
+
+  body:has([data-print-document]) > header,
+  body:has([data-print-document]) > footer,
+  [data-print-hide] {
+    display: none !important;
+  }
+
+  [data-print-document] {
+    background: #fff !important;
+  }
+
+  [data-print-document] article * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-color: #9ca3af !important;
+  }
+
+  /* Sin resaltados de búsqueda */
+  [data-print-document] mark {
+    outline: none !important;
+  }
+
+  [data-print-document] :is(h1, h2, h3) {
+    break-after: avoid;
+    page-break-after: avoid;
+    break-inside: avoid;
+  }
+
+  [data-print-document] p,
+  [data-print-document] li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  [data-print-document] table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  /* La cabecera se repite en cada hoja y las filas no se cortan */
+  [data-print-document] thead {
+    display: table-header-group;
+  }
+
+  [data-print-document] tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  [data-print-document] th,
+  [data-print-document] td {
+    border: 1px solid #9ca3af !important;
+    padding: 6px 8px;
+  }
+
+  [data-print-document] article th {
+    background: #e5e7eb !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Enlaces externos con su URL; los internos, solo el texto */
+  [data-print-document] a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    word-break: break-all;
+  }
 }

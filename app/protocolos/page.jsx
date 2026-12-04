@@ -19,7 +19,8 @@ import introduccion from "../data/ejes/introduccion.json";
 import FloatingEmergencyFab from "../components/FloatingEmergencyFab";
 import ProtocolStepsPdfActions from "../components/ProtocolStepsPdfActions";
 import Link from "next/link";
-import { CalendarCheck, Check, ChevronDown, ChevronRight, Download, House, Info, ListChecks, Lock, PhoneCall, Scale, ShieldCheck } from "lucide-react";
+import Breadcrumbs from "../components/Breadcrumbs";
+import { CalendarCheck, Check, ChevronDown, Download, Info, ListChecks, Lock, PhoneCall, Scale, ShieldCheck } from "lucide-react";
 import EjeBanner from "../components/protocolos/EjeBanner";
 import EjeSelector from "../components/protocolos/EjeSelector";
 import { RoadmapCard, RoadmapCompact } from "../components/protocolos/RoadmapCard";
@@ -1533,25 +1534,7 @@ function ProtocolosPageContent() {
       <main id="protocolos-main" className="w-full bg-ds-navy-50 pb-12">
         <section className="bg-ds-navy-900">
           <div className="mx-auto w-full max-w-[1440px] px-4 pb-[26px] pt-5 md:px-10 md:pb-[68px] md:pt-6 xl:px-20">
-            <nav aria-label="Migas de pan">
-              <ol className="flex items-center gap-2">
-                <li>
-                  <Link
-                    href="/"
-                    className="flex items-center gap-1.5 rounded-sm text-sm font-medium leading-[18px] text-ds-n-300 hover:underline focus-visible:shadow-ds-focus focus-visible:outline-none md:text-[15px] md:leading-5"
-                  >
-                    <House size={18} strokeWidth={2} aria-hidden="true" />
-                    Inicio
-                  </Link>
-                </li>
-                <li aria-hidden="true" className="text-ds-n-300">
-                  <ChevronRight size={16} strokeWidth={2} />
-                </li>
-                <li aria-current="page" className="text-sm font-bold leading-[18px] text-white md:text-[15px] md:leading-5">
-                  Protocolos
-                </li>
-              </ol>
-            </nav>
+            <Breadcrumbs items={[{ label: "Protocolos" }]} />
             <h1 className="mt-4 text-[28px] font-bold leading-8 tracking-normal text-white md:mt-[18px] md:text-4xl md:leading-10">Protocolos</h1>
             {/* Ancho máximo amplio: en desktop el subtítulo entra en una línea (banda de ~206px) */}
             <p className="mt-2 max-w-[110ch] text-base leading-6 text-ds-n-200 md:mt-2.5 md:text-[17px] md:leading-[26px]">
