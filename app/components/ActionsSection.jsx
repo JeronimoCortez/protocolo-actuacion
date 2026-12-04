@@ -1,7 +1,6 @@
 import ActionCard from "./ActionCard";
 import ContactsCard from "./ContactsCard";
 import DaeCentralCard from "./DaeCentralCard";
-import RightRailActions from "./RightRailActions";
 
 export default function ActionsSection({ actionCards, contacts }) {
   // Sube sobre la banda azul del hero: 30px por debajo de xl y 88px desde xl
@@ -19,13 +18,13 @@ export default function ActionsSection({ actionCards, contacts }) {
 
         <div className="flex flex-col gap-4">
           <DaeCentralCard />
-          <RightRailActions />
           <ContactsCard contacts={contacts} />
         </div>
       </div>
 
       <div className="hidden gap-6 lg:flex lg:flex-col">
-        {/* items-stretch + flex-1: los accesos se reparten la altura de la columna derecha (DAE Central abierta o cerrada) */}
+        {/* items-stretch: las dos columnas tienen el mismo alto. Los accesos (flex-1) se reparten la altura cuando
+            DAE Central es más alta (fuera de horario); si es más baja, la tarjeta se estira hasta el último acceso. */}
         <div className="grid items-stretch gap-10 lg:grid-cols-[minmax(0,1fr)_520px]">
           <div className="flex h-full flex-col gap-5">
             {actionCards.map((card) => (
@@ -33,10 +32,7 @@ export default function ActionsSection({ actionCards, contacts }) {
             ))}
           </div>
 
-          <div className="flex flex-col gap-6">
-            <DaeCentralCard />
-            <RightRailActions />
-          </div>
+          <DaeCentralCard />
         </div>
 
         <ContactsCard contacts={contacts} />
