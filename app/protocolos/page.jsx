@@ -19,7 +19,7 @@ import introduccion from "../data/ejes/introduccion.json";
 import FloatingEmergencyFab from "../components/FloatingEmergencyFab";
 import ProtocolStepsPdfActions from "../components/ProtocolStepsPdfActions";
 import Link from "next/link";
-import Breadcrumbs from "../components/Breadcrumbs";
+import PageHeroBand from "../components/PageHeroBand";
 import { CalendarCheck, Check, ChevronDown, Download, Info, ListChecks, Lock, PhoneCall, Scale, ShieldCheck } from "lucide-react";
 import EjeBanner from "../components/protocolos/EjeBanner";
 import EjeSelector from "../components/protocolos/EjeSelector";
@@ -1171,8 +1171,8 @@ function ProtocolosPageContent() {
   const bannerRef = useRef(null);
 
   const selectedEje = useMemo(() => ejes.find((eje) => eje.id === selectedEjeId) ?? null, [ejes, selectedEjeId]);
-  // Plegada con un eje seleccionado, salvo que el usuario la haya alternado a mano en ese mismo eje
-  const isIntroCollapsed = introOverride?.ejeId === selectedEjeId ? introOverride.collapsed : Boolean(selectedEjeId);
+  // Plegada por defecto, salvo que el usuario la haya alternado a mano en ese mismo eje
+  const isIntroCollapsed = introOverride?.ejeId === selectedEjeId ? introOverride.collapsed : true;
   const subejes = selectedEje?.subejes ?? [];
   const showSubejeSelector = Boolean(selectedEje?.hasRealSubejes && subejes.length);
   const selectedSubeje = useMemo(() => {
@@ -1532,16 +1532,11 @@ function ProtocolosPageContent() {
       <Header navItems={navItems} />
 
       <main id="protocolos-main" className="w-full bg-ds-navy-50 pb-12">
-        <section className="bg-ds-navy-900">
-          <div className="mx-auto w-full max-w-[1440px] px-4 pb-[26px] pt-5 md:px-10 md:pb-[68px] md:pt-6 xl:px-20">
-            <Breadcrumbs items={[{ label: "Protocolos" }]} />
-            <h1 className="mt-4 text-[28px] font-bold leading-8 tracking-normal text-white md:mt-[18px] md:text-4xl md:leading-10">Protocolos</h1>
-            {/* Ancho máximo amplio: en desktop el subtítulo entra en una línea (banda de ~206px) */}
-            <p className="mt-2 max-w-[110ch] text-base leading-6 text-ds-n-200 md:mt-2.5 md:text-[17px] md:leading-[26px]">
-              Seleccioná un eje para ver los pasos a seguir. Se completan de a uno, en orden, y cada uno habilita el siguiente.
-            </p>
-          </div>
-        </section>
+        <PageHeroBand
+          breadcrumbs={[{ label: "Protocolos" }]}
+          title="Protocolos"
+          description="Seleccioná un eje para ver los pasos a seguir. Se completan de a uno, en orden, y cada uno habilita el siguiente."
+        />
 
         <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 md:px-10 xl:px-20">
         <ProtocolIntroduction

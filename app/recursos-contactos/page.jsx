@@ -2,9 +2,9 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BookUser, MapPin, Search } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import Header from "../components/Header";
-import Breadcrumbs from "../components/Breadcrumbs";
+import PageHeroBand from "../components/PageHeroBand";
 import { navItems } from "../data/home";
 import FloatingEmergencyFab from "../components/FloatingEmergencyFab";
 import ContactsCompactBar, { COMPACT_BAR_SCROLL_MARGIN, useScrolledPast } from "../components/recursos-contactos/ContactsCompactBar";
@@ -47,23 +47,12 @@ function contactsLabel(count) {
 
 function PageHero() {
   return (
-    <section className="bg-ds-navy-900 print:hidden">
-      <div className="mx-auto w-full max-w-[1440px] px-4 pb-7 pt-5 md:px-10 md:pb-10 md:pt-6 xl:px-20">
-        <Breadcrumbs items={[{ label: "Recursos y contactos" }]} />
-        <div className="mt-4 flex items-center gap-3 md:mt-[18px] md:gap-5">
-          <span
-            aria-hidden="true"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--ds-eje-6)] text-white md:h-16 md:w-16"
-          >
-            <BookUser className="h-7 w-7 md:h-9 md:w-9" strokeWidth={2} />
-          </span>
-          <h1 className="text-[28px] font-bold leading-8 tracking-normal text-white md:text-4xl md:leading-10">Recursos y contactos</h1>
-        </div>
-        <p className="mt-3 max-w-[70ch] text-base leading-6 text-ds-n-200 md:mt-4 md:text-[17px] md:leading-[26px]">
-          Filtrá por datos de interés o por departamento. Cada tarjeta muestra un número o enlace principal y el resto de la información en desplegable.
-        </p>
-      </div>
-    </section>
+    <PageHeroBand
+      className="print:hidden"
+      breadcrumbs={[{ label: "Recursos y contactos" }]}
+      title="Recursos y contactos"
+      description="Teléfonos y datos de organismos de cada departamento para derivar, consultar o pedir ayuda."
+    />
   );
 }
 

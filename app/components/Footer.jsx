@@ -26,9 +26,9 @@ export default function Footer() {
         <div className="grid gap-12 pt-10 md:min-h-[230px] md:grid-cols-[600fr_320fr_360fr] md:gap-0 md:pb-5 md:pt-14">
           <div className="md:pr-10">
             {/* Provisorio: el logo es para fondo claro; se aclara con filtros hasta tener la versión blanca */}
-            <img className="h-10 w-auto brightness-0 invert md:h-11" src="/logo-dae.png" alt="Protocolo de Actuacion Escolar" />
+            <img className="h-10 w-auto brightness-0 invert md:h-11" src="/logo-DGE-Mendoza.png" alt="Protocolo de Actuacion Escolar" />
             <p className="mt-6 max-w-[520px] text-base leading-6 text-ds-n-300 md:leading-[26px]">
-              Protocolo de actuación ante situaciones emergentes en el ámbito escolar. Dirección de Acompañamiento Escolar,
+              Protocolo de actuación ante situaciones emergentes en el ámbito escolar. Dirección General de Escuelas,
               Mendoza.
             </p>
           </div>
@@ -53,13 +53,7 @@ export default function Footer() {
           </section>
         </div>
 
-        <div className="mt-12 flex min-h-16 items-center justify-between gap-4 border-t border-ds-navy-700 py-4 text-sm leading-5 text-ds-n-300 md:mt-0">
-          <p className="text-ds-n-300 md:hidden">
-            © {year} DAE · Versión {packageJson.version}
-          </p>
-          <p className="hidden text-ds-n-300 md:block">© {year} Dirección de Acompañamiento Escolar · Protocolo de Actuación</p>
-          <p className="hidden shrink-0 text-ds-n-300 md:block">Versión {packageJson.version}</p>
-        </div>
+       
       </div>
     </footer>
   );

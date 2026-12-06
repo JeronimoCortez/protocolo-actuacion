@@ -9,7 +9,8 @@ import PrintSectionButton from "../../components/PrintSectionButton";
 import { navItems } from "../../data/home";
 import { EjeIcon } from "../../components/brandIcons";
 import { getEjeTheme } from "../../components/protocolos/ejeTheme";
-import DocumentBand, { MarcoTeoricoMark } from "../../components/marco-teorico/DocumentBand";
+import PageHeroBand from "../../components/PageHeroBand";
+import { MarcoTeoricoMark } from "../../components/marco-teorico/MarcoTeoricoMark";
 import DocumentLayout from "../../components/marco-teorico/DocumentLayout";
 import MarkdownContent from "../../components/marco-teorico/MarkdownContent";
 import DocumentIndex, { BACK_TO_GENERAL_LINK } from "../../components/marco-teorico/DocumentIndex";
@@ -80,19 +81,14 @@ export default async function MarcoTeoricoEjePage({ params }) {
       <main data-print-document="" className="w-full bg-ds-navy-50">
         <ReadingProvider headingIds={headingIds} articleId={ARTICLE_ID} bandId={BAND_ID}>
           <SearchProvider blocks={blocks}>
-            <DocumentBand
+            <PageHeroBand
+              className="print:hidden"
               id={BAND_ID}
               breadcrumbs={[
                 { label: "Marco Teórico", href: "/marco-teorico" },
                 { label: ejeNumero ? `Eje ${ejeNumero}` : pageTitle },
               ]}
-              mark={
-                ejeNumero ? (
-                  <EjeIcon numero={ejeNumero} className="h-12 w-12 md:h-16 md:w-16" />
-                ) : (
-                  <MarcoTeoricoMark className="h-10 w-10 md:h-12 md:w-12" />
-                )
-              }
+              mark={ejeNumero ? <EjeIcon numero={ejeNumero} className="h-12 w-12 md:h-16 md:w-16" /> : null}
               kicker="Marco Teórico por eje"
               title={pageTitle}
               description={metadata.description ?? "Desarrollo conceptual del eje seleccionado."}

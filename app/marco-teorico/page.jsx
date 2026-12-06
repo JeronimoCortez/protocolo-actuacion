@@ -4,7 +4,8 @@ import Header from "../components/Header";
 import DownloadMarcoTeoricoPdfButton from "../components/DownloadMarcoTeoricoPdfButton";
 import PrintSectionButton from "../components/PrintSectionButton";
 import { navItems } from "../data/home";
-import DocumentBand, { MarcoTeoricoMark } from "../components/marco-teorico/DocumentBand";
+import PageHeroBand from "../components/PageHeroBand";
+import { MarcoTeoricoMark } from "../components/marco-teorico/MarcoTeoricoMark";
 import DocumentLayout from "../components/marco-teorico/DocumentLayout";
 import MarkdownContent from "../components/marco-teorico/MarkdownContent";
 import DocumentIndex from "../components/marco-teorico/DocumentIndex";
@@ -20,7 +21,7 @@ const SEARCH_SUGGESTIONS = ["trayectorias", "corresponsabilidad", "discapacidad"
 export default async function MarcoTeoricoPage() {
   const markdownPath = path.join(process.cwd(), "app/data/marco-teorico/index.md");
   const markdownRaw = await readFile(markdownPath, "utf8");
-  const { metadata, blocks, stats } = parseMarcoTeorico(markdownRaw);
+  const { metadata, blocks } = parseMarcoTeorico(markdownRaw);
   const documentTitle = metadata.title ?? "Marco Teórico General";
   const indexTree = buildIndexTree(blocks);
   const headingIds = blocks.filter((block) => block.type === "heading").map((block) => block.id);
@@ -31,16 +32,15 @@ export default async function MarcoTeoricoPage() {
       <main id="marco-teorico-main" data-print-document="" className="w-full bg-ds-navy-50">
         <ReadingProvider headingIds={headingIds} articleId={ARTICLE_ID} bandId={BAND_ID}>
           <SearchProvider blocks={blocks}>
-            <DocumentBand
+            <PageHeroBand
+              className="print:hidden"
               id={BAND_ID}
               breadcrumbs={[{ label: "Marco Teórico" }]}
-              mark={<MarcoTeoricoMark />}
               title="Marco Teórico"
               description={
                 metadata.description ??
                 "Muestra cada uno de los marcos teóricos y conceptuales utilizados para el desarrollo del protocolo."
               }
-              stats={stats}
             />
 
             <CompactBar

@@ -44,7 +44,7 @@ export function RoadmapCard({ total, completed, percent, nextLabel, color, onOpe
     <section aria-labelledby="hoja-ruta-titulo" className="rounded-lg border border-ds-n-200 bg-white p-5 shadow-ds-card">
       <h2 id="hoja-ruta-titulo" className="flex items-center gap-2.5 text-base font-bold leading-6 text-ds-navy-900">
         <Route size={22} strokeWidth={2} aria-hidden="true" />
-        Hoja de ruta: avance de pasos
+        ACTA
       </h2>
       <div className="mt-4 flex items-baseline justify-between gap-3">
         <p className="text-sm font-medium leading-5 text-ds-n-900" aria-live="polite">

@@ -74,6 +74,16 @@
   --header-h: 100px;
   /* Alto de la barra compacta del Marco Teórico (incluye la barra de progreso) */
   --mt-compact-h: 56px;
+  /* Banda navy del título (PageHeroBand): alto fijo y alto de la fila del título (= icono más grande) */
+  --hero-band-h: 208px;
+  --hero-title-row-h: 48px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --hero-band-h: 240px;
+    --hero-title-row-h: 64px;
+  }
 }
 
 @media (min-width: 1280px) {
