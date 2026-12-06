@@ -57,7 +57,7 @@ export default function Header({ navItems }) {
             <Link href="/" className={`flex shrink-0 items-center rounded-md ${FOCUS_RING}`}>
               <img
                 className="h-8 w-auto xl:h-10"
-                src="/logo-DGE.png"
+                src="/logo-dge.png"
                 alt="Protocolo de Actuacion Escolar"
               />
             </Link>
