@@ -18,6 +18,11 @@ export default function Sheet({
   footer = null,
   // false: el foco inicial va al primer [data-autofocus] del contenido en lugar del botón Cerrar
   autoFocusClose = true,
+  // Ajustes opcionales (visor de Anexos): grosor del acento, velo, forma del panel y cuerpo sin scroll propio
+  accentWidth = 4,
+  backdropClassName = "bg-[color-mix(in_srgb,var(--ds-navy-950)_60%,transparent)]",
+  panelClassName = "max-h-[88vh] md:max-h-[calc(100vh-48px)] md:rounded-xl",
+  bodyClassName = "overflow-y-auto",
   children,
 }) {
   const panelRef = useRef(null);
@@ -54,7 +59,7 @@ export default function Sheet({
       }}
     >
       <div
-        className="absolute inset-0 animate-fade-in bg-[color-mix(in_srgb,var(--ds-navy-950)_60%,transparent)] motion-reduce:animate-none"
+        className={`absolute inset-0 animate-fade-in motion-reduce:animate-none ${backdropClassName}`}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -63,8 +68,8 @@ export default function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative flex max-h-[88vh] w-full animate-sheet-up flex-col overflow-hidden rounded-t-2xl bg-white shadow-ds-raised motion-reduce:animate-none md:max-h-[calc(100vh-48px)] md:animate-dialog-in md:rounded-xl ${widthClassName}`}
-        style={accentColor ? { borderTop: `4px solid ${accentColor}` } : undefined}
+        className={`relative flex w-full animate-sheet-up flex-col overflow-hidden rounded-t-2xl bg-white shadow-ds-raised motion-reduce:animate-none md:animate-dialog-in ${panelClassName} ${widthClassName}`}
+        style={accentColor ? { borderTop: `${accentWidth}px solid ${accentColor}` } : undefined}
       >
         <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-ds-n-300 md:hidden" aria-hidden="true" />
         <header className="flex items-start gap-3 px-5 pb-3 pt-4 md:px-7 md:pt-5">
@@ -87,7 +92,7 @@ export default function Sheet({
             <X size={20} strokeWidth={2} aria-hidden="true" />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        <div className={`min-h-0 flex-1 ${bodyClassName}`}>{children}</div>
         {footer ? <footer className="shrink-0 border-t border-ds-n-200 bg-white px-5 py-4 md:px-7">{footer}</footer> : null}
       </div>
     </div>

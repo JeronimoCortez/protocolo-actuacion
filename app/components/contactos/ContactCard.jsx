@@ -39,7 +39,6 @@ const VARIANTS = {
   },
   dae: {
     accent: "var(--ds-navy-900)",
-    eyebrowText: "Contacto crítico",
     Icon: Building2,
     alwaysOpen: true,
     card: "border-2 border-l-[6px] border-ds-navy-900 bg-white hover:shadow-ds-card has-[[data-card-toggle]:active]:bg-ds-navy-100",
