@@ -108,28 +108,6 @@ function useIndexExpansion(tree, activeId, revealId, countsByHeading) {
   return { isExpanded, toggle, anyExpanded, setAll, visibleActiveId, searchCounts };
 }
 
-export function ReadingProgressBar({ progress, className = "" }) {
-  return (
-    <div className={className}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-semibold leading-5 text-ds-n-700">
-          Progreso de lectura
-        </span>
-        <span className="text-base font-bold leading-5 text-ds-navy-900">{progress} %</span>
-      </div>
-      <div
-        role="progressbar"
-        aria-label="Progreso de lectura"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={progress}
-        className="mt-2 h-1 overflow-hidden rounded-full bg-ds-n-200"
-      >
-        <div className="h-full rounded-full bg-ds-navy-900" style={{ width: `${progress}%` }} />
-      </div>
-    </div>
-  );
-}
 
 export const PART_TWO_LINK = { href: "/protocolos", label: "Parte II: Protocolos" };
 export const BACK_TO_GENERAL_LINK = { href: "/marco-teorico", label: "Volver al Marco Teórico General", back: true };
@@ -320,7 +298,6 @@ export default function DocumentIndex({ tree, footerLink = PART_TWO_LINK }) {
           <h2 className="text-[13px] font-bold uppercase leading-4 tracking-[0.1em] text-ds-n-700">Índice</h2>
           <ExpandAllButton state={state} />
         </div>
-        <ReadingProgressBar progress={progress} className="mt-4" />
         <div className="mt-5 border-t border-ds-n-200" />
       </div>
 

@@ -1,4 +1,4 @@
-import { Download, Eye } from "lucide-react";
+import { Download, Eye, FilePen } from "lucide-react";
 
 // Botones de 48px de alto compartidos por la tarjeta y el pie del visor
 export const PRIMARY_BUTTON =
@@ -42,12 +42,11 @@ function Chips({ anexo }) {
   return (
     <ul className="flex flex-wrap gap-2" aria-label="Datos del archivo">
       <li className={CHIP}>{paginasLabel(anexo.paginas)}</li>
-      <li className={CHIP}>PDF · {anexo.peso}</li>
     </ul>
   );
 }
 
-export default function AnexoCard({ anexo, onView }) {
+export default function AnexoCard({ anexo, onView, onFillForm }) {
   const titleId = `${anexo.id}-titulo`;
 
   return (
@@ -104,15 +103,28 @@ export default function AnexoCard({ anexo, onView }) {
             <Eye size={20} strokeWidth={2} aria-hidden="true" />
             Visualizar
           </button>
-          <a
-            href={anexo.href}
-            download={anexo.archivo}
-            className={SECONDARY_BUTTON}
-            aria-label={`Descargar Anexo ${anexo.numero} (PDF, ${anexo.peso})`}
-          >
-            <Download size={20} strokeWidth={2} aria-hidden="true" />
-            Descargar
-          </a>
+          {/* Con formulario online, "Descargar" abre el formulario; el PDF en blanco se baja desde ahí */}
+          {anexo.formulario ? (
+            <button
+              type="button"
+              onClick={(event) => onFillForm(anexo, event.currentTarget)}
+              className={SECONDARY_BUTTON}
+              aria-label={`Completar y descargar Anexo ${anexo.numero}`}
+            >
+              <FilePen size={20} strokeWidth={2} aria-hidden="true" />
+              Descargar
+            </button>
+          ) : (
+            <a
+              href={anexo.href}
+              download={anexo.archivo}
+              className={SECONDARY_BUTTON}
+              aria-label={`Descargar Anexo ${anexo.numero} (PDF, ${anexo.peso})`}
+            >
+              <Download size={20} strokeWidth={2} aria-hidden="true" />
+              Descargar
+            </a>
+          )}
         </div>
       </div>
     </article>

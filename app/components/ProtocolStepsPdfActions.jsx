@@ -11,10 +11,11 @@ const STORAGE_KEY = "protocolos-pdf-datos";
 
 const ACTION_LABELS = { download: "Descargar", print: "Imprimir" };
 
-const INPUT_CLASS =
+// Compartidos con el formulario del Anexo I (anexos/ActaFormModal.jsx)
+export const INPUT_CLASS =
   "mt-2 h-12 w-full rounded-md border-[1.5px] border-ds-n-300 bg-white px-4 text-base text-ds-n-900 outline-none transition-colors placeholder:text-ds-n-600 focus-visible:border-ds-blue-600 focus-visible:shadow-ds-focus";
 
-const LABEL_CLASS = "block text-sm font-bold leading-5 text-ds-navy-900";
+export const LABEL_CLASS = "block text-sm font-bold leading-5 text-ds-navy-900";
 
 function pad2(value) {
   return String(value).padStart(2, "0");

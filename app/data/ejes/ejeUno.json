@@ -133,7 +133,8 @@
             },
             {
               "paso": "7",
-              "descripcion": "Redactar acta del Anexo I del Decreto Reglamentario de la Ley 9054."
+              "descripcion": "Redactar acta del Anexo I del Decreto Reglamentario de la Ley 9054.",
+              "formulario": "acta"
             },
             {
               "paso": "8",
@@ -306,7 +307,8 @@
                 },
                 {
                   "paso": "7",
-                  "descripcion": "Redactar acta del Anexo I del Decreto Reglamentario de la Ley 9054."
+                  "descripcion": "Redactar acta del Anexo I del Decreto Reglamentario de la Ley 9054.",
+                  "formulario": "acta"
                 },
                 {
                   "paso": "8",
@@ -814,7 +816,8 @@
         },
         {
           "paso": "8",
-          "descripcion": "Redactar acta del Anexo I del Decreto Reglamentario de la Ley 9054."
+          "descripcion": "Redactar acta del Anexo I del Decreto Reglamentario de la Ley 9054.",
+          "formulario": "acta"
         },
         {
           "paso": "9",

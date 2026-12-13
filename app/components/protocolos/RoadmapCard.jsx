@@ -89,7 +89,7 @@ export function RoadmapCompact({ total, completed, percent, color, onOpenSummary
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-bold leading-5 text-ds-navy-900">
             <Route size={18} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-            Hoja de ruta
+            Acta
           </h2>
           <p className="text-base font-bold leading-5 text-ds-navy-900">{percent}%</p>
         </div>

@@ -4,10 +4,11 @@ import { getEjeTheme } from "../components/protocolos/ejeTheme";
 // Hoja de ruta del protocolo con el estilo del Anexo 1: el PDF (jsPDF) y la versión imprimible (HTML)
 // comparten medidas y colores para verse iguales.
 
-const NAVY = "#272B5A";
+// Estilo compartido con el Anexo I (lib/actaPdf.js)
+export const NAVY = "#272B5A";
 const LILAC = "#B4ADD6";
 const LINE_SOFT = "#DCE1EC";
-const LINE_FIELD = "#9AA0C0";
+export const LINE_FIELD = "#9AA0C0";
 const MUTED_TEXT = "#4A5168";
 const LINE_IDLE = "#C9D0E0";
 const NOTE_BG = "#EEF1F8";
@@ -15,7 +16,7 @@ const NOTE_BAR = "#FFCD37";
 const HIGHLIGHT = "#FFF1C2";
 const DONE_BG = "#DDF1E5";
 const DONE_TEXT = "#17603A";
-const WHITE = "#FFFFFF";
+export const WHITE = "#FFFFFF";
 
 const STRIPE_COLORS = ["#BC4849", "#A6C95A", "#6A984D", "#396741", "#2E55A3", "#3868AB", "#68A3D9", "#A1D9F4", "#524495", "#6767AD", "#B4ADD6"];
 const STRIPE_X = [-4.6, 50.5, 106.0, 161.3, 216.8, 272.8, 327.4, 383.8, 439.2, 494.6, 550.0];
@@ -24,11 +25,13 @@ const STRIPE_H = 24.8;
 const STRIPE_OUT = 2.4;
 const STRIPE_RADIUS = 9;
 
-const MARGIN_X = 51;
-const PAGE_TOP = 60;
-const PAGE_BOTTOM = 770;
+export const MARGIN_X = 51;
+export const PAGE_TOP = 60;
+export const PAGE_BOTTOM = 770;
 const FOOTER_LINE_Y = 789;
 const FOOTER_TEXT_Y = 802;
+// Interlineado del pie cuando lleva dos líneas (Anexo I)
+const FOOTER_LINE_GAP = 11;
 const STEP_INDENT = 30;
 const CHECKBOX = 14;
 const LOGO_HEIGHT = 24;
@@ -53,7 +56,7 @@ const CLARIFICATION_ROLE = { size: 9, lineHeight: 12 };
 const SIGNATURE_INSET = 4;
 
 // Solo se acepta un PNG en dataURL (lo que genera el campo de firma)
-function sanitizeSignature(value) {
+export function sanitizeSignature(value) {
   return typeof value === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(value) ? value : null;
 }
 
@@ -89,9 +92,45 @@ export function formatIsoDate(value) {
   return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
 }
 
-function hexToRgb(hex) {
+export function hexToRgb(hex) {
   const clean = hex.replace("#", "");
   return [0, 2, 4].map((offset) => Number.parseInt(clean.slice(offset, offset + 2), 16));
+}
+
+// Franja de 11 colores del borde superior
+export function drawPdfStripe(doc) {
+  STRIPE_X.forEach((x, index) => {
+    doc.setFillColor(...hexToRgb(STRIPE_COLORS[index]));
+    // Las esquinas superiores quedan fuera de la hoja: solo se ven las inferiores redondeadas
+    doc.roundedRect(x, -STRIPE_OUT - 12, STRIPE_W, STRIPE_H + 12, STRIPE_RADIUS, STRIPE_RADIUS, "F");
+  });
+}
+
+// Pie de todas las páginas: texto del protocolo y "Página X de Y".
+// `drawFirstLine(page, pages, baseline)` (opcional): dibuja una primera línea propia y el texto del protocolo
+// pasa a la línea siguiente, sin el "Página X de Y" de la derecha (lo incluye esa primera línea).
+export function drawPdfFooters(doc, { drawFirstLine } = {}) {
+  const right = doc.internal.pageSize.getWidth() - MARGIN_X;
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    doc.setPage(page);
+    doc.setDrawColor(...hexToRgb(LINE_SOFT));
+    doc.setLineWidth(0.5);
+    doc.line(MARGIN_X, FOOTER_LINE_Y, right, FOOTER_LINE_Y);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...hexToRgb(NAVY));
+    if (drawFirstLine) {
+      drawFirstLine(page, pages, FOOTER_TEXT_Y);
+      doc.setFont("helvetica", "italic");
+      doc.setFontSize(8.5);
+      doc.setTextColor(...hexToRgb(NAVY));
+      doc.text(FOOTER_TEXT, MARGIN_X, FOOTER_TEXT_Y + FOOTER_LINE_GAP);
+      continue;
+    }
+    doc.text(FOOTER_TEXT, MARGIN_X, FOOTER_TEXT_Y);
+    doc.text(`Página ${page} de ${pages}`, right, FOOTER_TEXT_Y, { align: "right" });
+  }
 }
 
 function labelTextColor(theme) {
@@ -175,17 +214,9 @@ export function createProtocolPdf(options) {
     return `${cut.trimEnd()}…`;
   }
 
-  function drawStripe() {
-    STRIPE_X.forEach((x, index) => {
-      setFill(STRIPE_COLORS[index]);
-      // Las esquinas superiores quedan fuera de la hoja: solo se ven las inferiores redondeadas
-      doc.roundedRect(x, -STRIPE_OUT - 12, STRIPE_W, STRIPE_H + 12, STRIPE_RADIUS, STRIPE_RADIUS, "F");
-    });
-  }
-
   function newPage() {
     doc.addPage();
-    drawStripe();
+    drawPdfStripe(doc);
     y = PAGE_TOP;
   }
 
@@ -363,7 +394,7 @@ export function createProtocolPdf(options) {
   }
 
   function drawHeader() {
-    drawStripe();
+    drawPdfStripe(doc);
 
     if (logo?.data) {
       try {
@@ -584,20 +615,6 @@ export function createProtocolPdf(options) {
     }
   }
 
-  function drawFooters() {
-    const pages = doc.getNumberOfPages();
-    for (let page = 1; page <= pages; page += 1) {
-      doc.setPage(page);
-      setDraw(LINE_SOFT);
-      doc.setLineWidth(0.5);
-      doc.line(MARGIN_X, FOOTER_LINE_Y, right, FOOTER_LINE_Y);
-      setFont("italic", 8.5);
-      setText(NAVY);
-      doc.text(FOOTER_TEXT, MARGIN_X, FOOTER_TEXT_Y);
-      doc.text(`Página ${page} de ${pages}`, right, FOOTER_TEXT_Y, { align: "right" });
-    }
-  }
-
   doc.setProperties({ title: data.titulo });
   drawHeader();
 
@@ -643,7 +660,7 @@ export function createProtocolPdf(options) {
   placeKeepTogether(closingRows(), 3);
 
   drawConnectors();
-  drawFooters();
+  drawPdfFooters(doc);
   return doc;
 }
 

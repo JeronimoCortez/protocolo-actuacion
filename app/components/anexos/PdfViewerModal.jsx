@@ -214,7 +214,6 @@ export default function PdfViewerModal({ anexo, onClose }) {
             <Download size={20} strokeWidth={2} aria-hidden="true" />
             Descargar PDF
           </a>
-          <span className="hidden text-sm font-medium text-ds-n-700 md:inline">{anexo.peso}</span>
           <button type="button" onClick={onClose} className={`${PRIMARY_BUTTON} md:ml-auto md:px-8`}>
             Cerrar
           </button>

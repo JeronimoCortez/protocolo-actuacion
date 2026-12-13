@@ -7,7 +7,7 @@ import PrintSectionButton from "../PrintSectionButton";
 import FloatingEmergencyFab from "../FloatingEmergencyFab";
 import Sheet from "../protocolos/Sheet";
 import { DocumentSearchField } from "./DocumentSearch";
-import { ExpandAllButton, IndexFooterLink, IndexTree, PART_TWO_LINK, ReadingProgressBar, useIndexTreeState } from "./DocumentIndex";
+import { ExpandAllButton, IndexFooterLink, IndexTree, PART_TWO_LINK, useIndexTreeState } from "./DocumentIndex";
 import { scrollToHeading, useReading } from "./ReadingContext";
 import { useDocumentSearch } from "./SearchContext";
 
@@ -35,7 +35,6 @@ function MobileIndexSheet({ tree, footerLink }) {
       footer={<IndexFooterLink link={footerLink} className="justify-center gap-3 max-md:mr-[68px] [&>svg]:order-first" />}
     >
       <div className="px-5 md:px-7">
-        <ReadingProgressBar progress={progress} />
         <div className="mt-4 flex justify-end">
           <ExpandAllButton state={state} />
         </div>
@@ -134,10 +133,6 @@ export default function CompactBar({ title, mark, tree, blocks, pdfTitle, pdfFil
             <DownloadMarcoTeoricoPdfButton blocks={blocks} title={pdfTitle} filename={pdfFilename} variant="icon" />
             <PrintSectionButton sectionId={printSectionId} title={pdfTitle} label={printLabel} variant="icon" />
           </div>
-        </div>
-        {/* Progreso de lectura: 3px mobile / 4px desktop (el valor accesible está en el índice) */}
-        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] xl:h-1">
-          <div className="h-full bg-ds-navy-900" style={{ width: `${progress}%` }} />
         </div>
       </div>
 

@@ -18,9 +18,11 @@ import ejeUno from "../data/ejes/ejeUno.json";
 import introduccion from "../data/ejes/introduccion.json";
 import FloatingEmergencyFab from "../components/FloatingEmergencyFab";
 import ProtocolStepsPdfActions from "../components/ProtocolStepsPdfActions";
+import ActaFormModal from "../components/anexos/ActaFormModal";
+import { anexos } from "../data/anexos";
 import Link from "next/link";
 import PageHeroBand from "../components/PageHeroBand";
-import { CalendarCheck, Check, ChevronDown, Download, Info, ListChecks, Lock, PhoneCall, Scale, ShieldCheck } from "lucide-react";
+import { CalendarCheck, Check, ChevronDown, Download, FilePen, Info, Lock, PhoneCall, Scale, ShieldCheck } from "lucide-react";
 import EjeBanner from "../components/protocolos/EjeBanner";
 import EjeSelector from "../components/protocolos/EjeSelector";
 import { RoadmapCard, RoadmapCompact } from "../components/protocolos/RoadmapCard";
@@ -605,10 +607,10 @@ function ProtocolIntroduction({ data, collapsed = false, onToggleCollapsed }) {
 
   return (
     <div>
-      {/* Sube sobre la banda azul del encabezado. Plegada: fila compacta con chips; el botón es siempre el mismo nodo para no perder el foco */}
+      {/* Debajo de la banda azul del encabezado. Plegada: fila compacta con chips; el botón es siempre el mismo nodo para no perder el foco */}
       <section
         id="protocolo-introduccion"
-        className={`relative z-10 -mt-3.5 rounded-lg border border-ds-n-200 bg-white p-5 shadow-ds-card md:-mt-10 ${collapsed ? "md:px-8 md:py-4" : "md:p-8"}`}
+        className={`mt-5 rounded-lg border border-ds-n-200 bg-white p-5 shadow-ds-card ${collapsed ? "md:px-8 md:py-4" : "md:p-8"}`}
       >
         <div className={collapsed ? "flex flex-wrap items-center gap-x-6 gap-y-4" : "flex items-center justify-between gap-4"}>
           {data.titulo ? (
@@ -781,6 +783,9 @@ function StyledSelect({ id, value, onChange, children, disabled = false }) {
 }
 
 const EjeThemeContext = createContext(null);
+// Abre el formulario online de un paso (ej.: acta del Anexo I): ({ formulario, stepId, label }, botón que lo abrió)
+const StepFormContext = createContext(null);
+const actaAnexo = anexos.find((anexo) => anexo.formulario === "acta") ?? null;
 
 function ProtocolNode({
   node,
@@ -795,6 +800,7 @@ function ProtocolNode({
   onConditionSelection,
 }) {
   const ejeTheme = useContext(EjeThemeContext) ?? getEjeTheme(null);
+  const onOpenStepForm = useContext(StepFormContext);
   if (!isObject(node)) return null;
 
   const actions = normalizePreventiveActions(node.acciones_preventivas ?? node.accionesPreventivas);
@@ -1013,6 +1019,18 @@ function ProtocolNode({
                             </div>
                           ) : null}
 
+                          {/* Paso que se resuelve con el formulario online de un anexo: se abre en un modal sin salir de la página */}
+                          {step.formulario === "acta" && onOpenStepForm ? (
+                            <button
+                              type="button"
+                              onClick={(event) => onOpenStepForm({ formulario: step.formulario, stepId, label: `Paso ${step.paso}` }, event.currentTarget)}
+                              className="inline-flex h-12 items-center justify-center gap-2 rounded-md border-2 border-ds-navy-900 bg-white px-5 text-sm font-bold text-ds-navy-900 hover:bg-ds-navy-100 focus-visible:shadow-ds-focus focus-visible:outline-none"
+                            >
+                              <FilePen size={18} strokeWidth={2} aria-hidden="true" />
+                              Completar acta
+                            </button>
+                          ) : null}
+
                           {files.length ? (
                             <div className="space-y-2">
                               <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-n-700">Archivos descargables</p>
@@ -1168,6 +1186,10 @@ function ProtocolosPageContent() {
   const [conditionSelections, setConditionSelections] = useState({});
   const [completedByScope, setCompletedByScope] = useState({});
   const [summaryOpen, setSummaryOpen] = useState(false);
+  // Formulario online abierto desde un paso: { formulario, stepId, label, scopeKey }. Se desmonta al cerrar (privacidad del acta)
+  const [stepForm, setStepForm] = useState(null);
+  // Botón que abrió el formulario: recibe el foco al cerrar
+  const stepFormTriggerRef = useRef(null);
   const bannerRef = useRef(null);
 
   const selectedEje = useMemo(() => ejes.find((eje) => eje.id === selectedEjeId) ?? null, [ejes, selectedEjeId]);
@@ -1351,6 +1373,33 @@ function ProtocolosPageContent() {
     });
   };
 
+  // Marca un paso como completado (sin desmarcarlo si ya lo estaba), solo si el anterior está completo
+  const handleCompleteStep = (stepScopeKey, stepId) => {
+    if (!stepId || stepScopeKey !== scopeKey) return;
+    setCompletedByScope((previous) => {
+      const current = { ...(previous[scopeKey] ?? {}) };
+      const currentOrder = stepOrderById[stepId];
+      if (currentOrder === undefined || current[stepId]) return previous;
+      const previousId = currentOrder > 0 ? (stepOrderById.__ordered ?? [])[currentOrder - 1] : null;
+      if (currentOrder > 0 && !(previousId && current[previousId])) return previous;
+      current[stepId] = true;
+      return { ...previous, [scopeKey]: current };
+    });
+  };
+
+  const handleOpenStepForm = (form, trigger) => {
+    stepFormTriggerRef.current = trigger;
+    setStepForm({ ...form, scopeKey });
+  };
+
+  const handleCloseStepForm = () => {
+    setStepForm(null);
+    requestAnimationFrame(() => {
+      stepFormTriggerRef.current?.focus();
+      stepFormTriggerRef.current = null;
+    });
+  };
+
   const handleConditionSelection = (path, value) => {
     setConditionSelections((previous) => ({ ...previous, [path]: value }));
   };
@@ -1495,15 +1544,6 @@ function ProtocolosPageContent() {
     scrollToId("selector-de-eje");
   };
 
-  const handlePickAnotherTitle = () => {
-    if (showSubejeSelector) {
-      scrollToId("titulo-selector-btn");
-      requestAnimationFrame(() => document.getElementById("titulo-selector-btn")?.focus({ preventScroll: true }));
-    } else {
-      handleChangeEje();
-    }
-  };
-
   // Al elegir un eje, se lleva la vista al banner del eje
   useEffect(() => {
     if (!selectedEjeId) return;
@@ -1558,6 +1598,7 @@ function ProtocolosPageContent() {
             />
           ) : (
             <EjeThemeContext.Provider value={ejeTheme}>
+            <StepFormContext.Provider value={handleOpenStepForm}>
               <div id="protocolo-eje-banner" ref={bannerRef} className="scroll-mt-[calc(var(--header-h)+16px)] space-y-6">
                 <EjeBanner eje={selectedEje} title={bannerTitle} onChangeEje={handleChangeEje} />
                 {showSubejeSelector ? (
@@ -1760,14 +1801,6 @@ function ProtocolosPageContent() {
                         </p>
                         <div className="mt-5 flex flex-col gap-3 sm:flex-row">
                           <ProtocolStepsPdfActions {...pdfProps} variant="download" />
-                          <button
-                            type="button"
-                            onClick={handlePickAnotherTitle}
-                            className="flex h-12 w-full items-center justify-center gap-2 rounded-md border-2 border-ds-navy-900 bg-white px-5 text-sm font-bold text-ds-navy-900 hover:bg-ds-navy-100 focus-visible:shadow-ds-focus focus-visible:outline-none sm:w-auto"
-                          >
-                            <ListChecks size={18} strokeWidth={2} aria-hidden="true" />
-                            {showSubejeSelector ? "Elegir otro título" : "Elegir otro eje"}
-                          </button>
                         </div>
                       </section>
                     ) : null}
@@ -1797,6 +1830,20 @@ function ProtocolosPageContent() {
                 onToggleStep={handleToggleStep}
                 pdfProps={pdfProps}
               />
+
+              {stepForm?.formulario === "acta" && actaAnexo ? (
+                <ActaFormModal
+                  anexo={actaAnexo}
+                  open
+                  onClose={handleCloseStepForm}
+                  step={{
+                    label: stepForm.label,
+                    done: Boolean(completedByScope[stepForm.scopeKey]?.[stepForm.stepId]),
+                    onComplete: () => handleCompleteStep(stepForm.scopeKey, stepForm.stepId),
+                  }}
+                />
+              ) : null}
+            </StepFormContext.Provider>
             </EjeThemeContext.Provider>
           )}
         </div>

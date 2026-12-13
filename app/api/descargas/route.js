@@ -416,7 +416,8 @@ async function resolveFile(reference) {
 
   for (const candidate of directCandidates) {
     const resolved = path.resolve(candidate);
-    if (!resolved.startsWith(path.resolve(DATA_ROOT))) continue;
+    // El separador final evita aceptar carpetas hermanas que empiecen igual (app/data-x)
+    if (!resolved.startsWith(path.resolve(DATA_ROOT) + path.sep)) continue;
 
     try {
       const info = await fs.stat(resolved);
