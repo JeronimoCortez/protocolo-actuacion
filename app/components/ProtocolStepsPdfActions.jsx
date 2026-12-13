@@ -5,9 +5,8 @@ import { createPortal } from "react-dom";
 import { Download, Printer } from "lucide-react";
 import Sheet from "./protocolos/Sheet";
 import SignaturePad from "./protocolos/SignaturePad";
-import { buildPrintableHtml, createProtocolPdf } from "../lib/protocolPdf";
-
-const STORAGE_KEY = "protocolos-pdf-datos";
+import { createProtocolPdf } from "../lib/protocolPdf";
+import { guardarDatosSesion, leerDatosSesion } from "../lib/datosSesion";
 
 const ACTION_LABELS = { download: "Descargar", print: "Imprimir" };
 
@@ -28,22 +27,6 @@ function getNowFields() {
     fecha: `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`,
     hora: `${pad2(now.getHours())}:${pad2(now.getMinutes())}`,
   };
-}
-
-function readStoredFields() {
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}");
-    // Los datos guardados antes de agregar "cargo" no lo tienen: arranca vacío
-    return { escuela: String(stored.escuela ?? ""), profesional: String(stored.profesional ?? ""), cargo: String(stored.cargo ?? "") };
-  } catch {
-    return { escuela: "", profesional: "", cargo: "" };
-  }
-}
-
-function storeFields({ escuela, profesional, cargo }) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ escuela, profesional, cargo }));
-  } catch {}
 }
 
 function DocumentDataDialog({ action, fields, onChange, signature, onSignatureChange, onCancel, onConfirm }) {
@@ -93,6 +76,7 @@ function DocumentDataDialog({ action, fields, onChange, signature, onSignatureCh
           <p className="text-sm leading-5 text-ds-n-700 md:col-span-2">
             Todos los campos son opcionales: los que queden vacíos salen como una línea en blanco para completar a mano.
           </p>
+          <p className="text-xs leading-4 text-ds-n-600 md:col-span-2">Estos datos se recuerdan solo mientras esta pestaña esté abierta.</p>
           <div className="md:col-span-2">
             <label htmlFor={`${baseId}-escuela`} className={LABEL_CLASS}>
               Escuela
@@ -189,21 +173,24 @@ export default function ProtocolStepsPdfActions({
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
+      // El logo original es muy grande: se reduce para no inflar el PDF
+      const scale = Math.min(1, 900 / img.naturalWidth);
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
       const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-      logoRef.current = { data: canvas.toDataURL("image/png"), width: img.naturalWidth, height: img.naturalHeight };
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      logoRef.current = { data: canvas.toDataURL("image/png"), width: canvas.width, height: canvas.height };
     };
-    img.src = "/logo-dae.png";
+    img.src = "/logo-dge-mendoza.png";
   }, []);
 
   const isDisabled = disabled || !blocks.length;
 
   const openDialog = (action) => {
     if (isDisabled) return;
-    // Escuela, profesional y cargo se recuerdan; fecha y hora siempre arrancan en el momento actual
-    setFields({ ...readStoredFields(), ...getNowFields() });
+    // Escuela, profesional y cargo se recuerdan mientras la pestaña esté abierta (se leen de nuevo cada vez, así reflejan
+    // la escuela escrita en otros formularios); fecha y hora siempre arrancan en el momento actual
+    setFields({ ...leerDatosSesion(), ...getNowFields() });
     setSignature(null);
     setPendingAction(action);
   };
@@ -223,19 +210,22 @@ export default function ProtocolStepsPdfActions({
   };
 
   const printDocument = () => {
-    // Se abre dentro del gesto del usuario (envío del formulario) para que el navegador no la bloquee
-    const printWindow = window.open("", "_blank", "width=900,height=700");
+    // Se imprime exactamente el mismo PDF que genera "Descargar": se abre en una pestaña nueva y lanza el diálogo de impresión.
+    // window.open se llama dentro del gesto del usuario (envío del formulario) para que el navegador no la bloquee.
+    const doc = createProtocolPdf({ ...getDocumentOptions(), logo: logoRef.current });
+    doc.autoPrint();
+    const url = URL.createObjectURL(doc.output("blob"));
+    const printWindow = window.open(url, "_blank");
     if (!printWindow) {
+      URL.revokeObjectURL(url);
       downloadPdf();
       return;
     }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintableHtml({ ...getDocumentOptions(), logoUrl: `${window.location.origin}/logo-dae.png` }));
-    printWindow.document.close();
+    setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
   };
 
   const handleConfirm = () => {
-    storeFields(fields);
+    guardarDatosSesion({ escuela: fields.escuela, profesional: fields.profesional, cargo: fields.cargo });
     if (pendingAction === "print") printDocument();
     else downloadPdf();
     setSignature(null);

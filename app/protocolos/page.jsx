@@ -19,7 +19,11 @@ import introduccion from "../data/ejes/introduccion.json";
 import FloatingEmergencyFab from "../components/FloatingEmergencyFab";
 import ProtocolStepsPdfActions from "../components/ProtocolStepsPdfActions";
 import ActaFormModal from "../components/anexos/ActaFormModal";
+import ParaderoFormModal from "../components/protocolos/ParaderoFormModal";
+import ComunicadoEditable from "../components/protocolos/ComunicadoEditable";
 import { anexos } from "../data/anexos";
+import { getParaderoVariante } from "../data/paradero";
+import { getComunicado } from "../data/comunicado";
 import Link from "next/link";
 import PageHeroBand from "../components/PageHeroBand";
 import { CalendarCheck, Check, ChevronDown, Download, FilePen, Info, Lock, PhoneCall, Scale, ShieldCheck } from "lucide-react";
@@ -783,9 +787,16 @@ function StyledSelect({ id, value, onChange, children, disabled = false }) {
 }
 
 const EjeThemeContext = createContext(null);
-// Abre el formulario online de un paso (ej.: acta del Anexo I): ({ formulario, stepId, label }, botón que lo abrió)
+// Abre el formulario online de un paso (ej.: acta del Anexo I): ({ formulario, stepId, label, archivo }, botón que lo abrió)
 const StepFormContext = createContext(null);
+// Marca un paso como completado desde su propio contenido (ej.: comunicado editable): (stepId)
+const StepCompleteContext = createContext(null);
 const actaAnexo = anexos.find((anexo) => anexo.formulario === "acta") ?? null;
+// Formularios online que puede abrir un paso con la clave `formulario`: texto del botón del paso
+const STEP_FORMS = {
+  acta: { buttonLabel: "Completar acta" },
+  paradero: { buttonLabel: "Completar informe" },
+};
 
 function ProtocolNode({
   node,
@@ -801,6 +812,7 @@ function ProtocolNode({
 }) {
   const ejeTheme = useContext(EjeThemeContext) ?? getEjeTheme(null);
   const onOpenStepForm = useContext(StepFormContext);
+  const onCompleteStep = useContext(StepCompleteContext);
   if (!isObject(node)) return null;
 
   const actions = normalizePreventiveActions(node.acciones_preventivas ?? node.accionesPreventivas);
@@ -852,7 +864,8 @@ function ProtocolNode({
                 const isLastOverall = order === orderedIds.length - 1;
                 const isLastInGroup = stepIndex === group.steps.length - 1;
                 const previousPaso = stepIndex > 0 ? group.steps[stepIndex - 1]?.paso : null;
-                const files = getFileRefsFromStep(step);
+                // Informe de paradero: el PDF en blanco se baja desde su formulario ("Completar informe"), no como archivo del paso
+                const files = step.formulario === "paradero" ? [] : getFileRefsFromStep(step);
                 const stepConditions = Array.isArray(step.condiciones) ? step.condiciones.filter(isObject) : [];
                 const hasStepConditions = stepConditions.length > 0;
                 const stepConditionPath = `${stepId ?? `${group.id}/fallback-${stepIndex}`}/condiciones`;
@@ -947,7 +960,18 @@ function ProtocolNode({
                             </p>
                           ) : null}
 
-                          {Array.isArray(step.acciones) && step.acciones.length ? (
+                          {/* Paso con comunicado editable: el mensaje se completa y se usa acá, en lugar de la lista de acciones */}
+                          {getComunicado(step.comunicado) ? (
+                            <ComunicadoEditable
+                              comunicado={getComunicado(step.comunicado)}
+                              accentColor={ejeTheme.color}
+                              step={
+                                onCompleteStep
+                                  ? { label: `Paso ${step.paso}`, done: isChecked, onComplete: () => onCompleteStep(stepId) }
+                                  : null
+                              }
+                            />
+                          ) : Array.isArray(step.acciones) && step.acciones.length ? (
                             <div>
                               <p className="text-xs font-bold uppercase leading-4 tracking-[0.08em] text-ds-n-700">Acciones</p>
                               <ul className="mt-2 list-none space-y-1.5">
@@ -995,7 +1019,22 @@ function ProtocolNode({
                                       stepConditions[resolvedStepConditionIndex] ? resolvedStepConditionIndex : 0
                                     )}
                                   </p>
-                                  {Array.isArray(selectedStepCondition.acciones) ? (
+                                  {/* Condición con comunicado editable (ej.: modelo de comunicación institucional del 11.2) */}
+                                  {getComunicado(selectedStepCondition.comunicado) ? (
+                                    <div className="mt-3">
+                                      {/* `key`: cada modelo del paso tiene su propio estado (lo escrito en uno no pasa al otro) */}
+                                      <ComunicadoEditable
+                                        key={selectedStepCondition.comunicado}
+                                        comunicado={getComunicado(selectedStepCondition.comunicado)}
+                                        accentColor={ejeTheme.color}
+                                        step={
+                                          onCompleteStep
+                                            ? { label: `Paso ${step.paso}`, done: isChecked, onComplete: () => onCompleteStep(stepId) }
+                                            : null
+                                        }
+                                      />
+                                    </div>
+                                  ) : Array.isArray(selectedStepCondition.acciones) ? (
                                     <ul className="mt-2 list-disc space-y-1 pl-5 text-base leading-6 text-ds-n-900">
                                       {selectedStepCondition.acciones.map((action, index) => (
                                         <li key={index}>{String(action)}</li>
@@ -1019,15 +1058,17 @@ function ProtocolNode({
                             </div>
                           ) : null}
 
-                          {/* Paso que se resuelve con el formulario online de un anexo: se abre en un modal sin salir de la página */}
-                          {step.formulario === "acta" && onOpenStepForm ? (
+                          {/* Paso que se resuelve con un formulario online (acta del Anexo I, informe de paradero): se abre en un modal sin salir de la página */}
+                          {STEP_FORMS[step.formulario] && onOpenStepForm ? (
                             <button
                               type="button"
-                              onClick={(event) => onOpenStepForm({ formulario: step.formulario, stepId, label: `Paso ${step.paso}` }, event.currentTarget)}
+                              onClick={(event) =>
+                                onOpenStepForm({ formulario: step.formulario, stepId, label: `Paso ${step.paso}`, archivo: step.archivo }, event.currentTarget)
+                              }
                               className="inline-flex h-12 items-center justify-center gap-2 rounded-md border-2 border-ds-navy-900 bg-white px-5 text-sm font-bold text-ds-navy-900 hover:bg-ds-navy-100 focus-visible:shadow-ds-focus focus-visible:outline-none"
                             >
                               <FilePen size={18} strokeWidth={2} aria-hidden="true" />
-                              Completar acta
+                              {STEP_FORMS[step.formulario].buttonLabel}
                             </button>
                           ) : null}
 
@@ -1186,7 +1227,7 @@ function ProtocolosPageContent() {
   const [conditionSelections, setConditionSelections] = useState({});
   const [completedByScope, setCompletedByScope] = useState({});
   const [summaryOpen, setSummaryOpen] = useState(false);
-  // Formulario online abierto desde un paso: { formulario, stepId, label, scopeKey }. Se desmonta al cerrar (privacidad del acta)
+  // Formulario online abierto desde un paso: { formulario, stepId, label, archivo, scopeKey }. Se desmonta al cerrar (privacidad de los datos)
   const [stepForm, setStepForm] = useState(null);
   // Botón que abrió el formulario: recibe el foco al cerrar
   const stepFormTriggerRef = useRef(null);
@@ -1599,6 +1640,7 @@ function ProtocolosPageContent() {
           ) : (
             <EjeThemeContext.Provider value={ejeTheme}>
             <StepFormContext.Provider value={handleOpenStepForm}>
+            <StepCompleteContext.Provider value={(stepId) => handleCompleteStep(scopeKey, stepId)}>
               <div id="protocolo-eje-banner" ref={bannerRef} className="scroll-mt-[calc(var(--header-h)+16px)] space-y-6">
                 <EjeBanner eje={selectedEje} title={bannerTitle} onChangeEje={handleChangeEje} />
                 {showSubejeSelector ? (
@@ -1843,6 +1885,19 @@ function ProtocolosPageContent() {
                   }}
                 />
               ) : null}
+              {stepForm?.formulario === "paradero" && getParaderoVariante(stepForm.archivo) ? (
+                <ParaderoFormModal
+                  variante={getParaderoVariante(stepForm.archivo)}
+                  open
+                  onClose={handleCloseStepForm}
+                  step={{
+                    label: stepForm.label,
+                    done: Boolean(completedByScope[stepForm.scopeKey]?.[stepForm.stepId]),
+                    onComplete: () => handleCompleteStep(stepForm.scopeKey, stepForm.stepId),
+                  }}
+                />
+              ) : null}
+            </StepCompleteContext.Provider>
             </StepFormContext.Provider>
             </EjeThemeContext.Provider>
           )}

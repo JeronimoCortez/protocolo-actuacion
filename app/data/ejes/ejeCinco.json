@@ -30,7 +30,8 @@
         {
           "paso": "6",
           "descripcion": "En caso de sospecha de desaparición: Si, agotados los pasos anteriores, se desconoce el paradero del menor (no tratándose de una mudanza familiar), se deberá llamar al 911 para realizar la denuncia por averiguación de paradero. Se confecciona el Informe de Averiguación de Paradero dejando registro de la denuncia realizada al 911 (número de incidente asignado) y se envía por mail al Equipo Técnico Central de la DAE : dge-daeequipotecnico@mendoza.edu.ar. La DAE remitirá el informe al área de Investigaciones del Ministerio de Seguridad.",
-          "archivo": "./modelo_informe_averiguacion_paradero.pdf"
+          "archivo": "./comunicados/Informe_Averiguacion_de_Paradero_Eje5_5.1.pdf",
+          "formulario": "paradero"
         },
         {
           "paso": "7",

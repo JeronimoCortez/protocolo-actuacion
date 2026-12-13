@@ -28,13 +28,15 @@ export default function DownloadContactsTableButton({
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
+      // El logo original es muy grande: se reduce para no inflar el PDF
+      const scale = Math.min(1, 900 / img.naturalWidth);
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
       const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-      logoDataRef.current = { data: canvas.toDataURL("image/png"), width: img.naturalWidth, height: img.naturalHeight };
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      logoDataRef.current = { data: canvas.toDataURL("image/png"), width: canvas.width, height: canvas.height };
     };
-    img.src = "/logo-dae.png";
+    img.src = "/logo-dge-mendoza.png";
   }, []);
 
   const handleDownload = () => {

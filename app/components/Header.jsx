@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ejesNav, matchHeaderSearchEntries } from "../data/headerSearchIndex";
 import { MenuIcon, SearchIcon, XIcon } from "./icons";
 import HeaderSearch, { SEARCH_FIELD, SEARCH_INPUT } from "./HeaderSearch";
 import InstallAppButton from "./InstallAppButton";
 import TabStripe from "./TabStripe";
+import { limpiarDatosHeredados } from "../lib/datosSesion";
 
 const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[0.5px] focus-visible:outline-ds-blue-600";
@@ -22,6 +23,11 @@ export default function Header({ navItems }) {
   const pathname = usePathname() ?? "/";
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  // El header está en todas las páginas: al cargar la app se borra lo que versiones anteriores guardaban en localStorage
+  useEffect(() => {
+    limpiarDatosHeredados();
+  }, []);
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];

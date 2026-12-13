@@ -35,13 +35,15 @@ export default function DownloadMarcoTeoricoPdfButton({
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
+      // El logo original es muy grande: se reduce para no inflar el PDF
+      const scale = Math.min(1, 900 / img.naturalWidth);
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
       const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       logoDataRef.current = canvas.toDataURL("image/png");
     };
-    img.src = "/logo-dae.png";
+    img.src = "/logo-dge-mendoza.png";
   }, []);
 
   const handleDownload = () => {
@@ -57,7 +59,7 @@ export default function DownloadMarcoTeoricoPdfButton({
     function drawPageHeader() {
       if (logoData) {
         try {
-          doc.addImage(logoData, "PNG", PAGE_MARGIN, 12, 140, 28);
+          doc.addImage(logoData, "PNG", PAGE_MARGIN, 12, 114, 28);
         } catch {}
       }
       doc.setDrawColor(226, 232, 240);

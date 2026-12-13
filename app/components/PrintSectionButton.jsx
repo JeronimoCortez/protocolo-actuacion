@@ -61,7 +61,7 @@ export default function PrintSectionButton({
         </head>
         <body>
           <div class="print-header">
-            <img src="/logo-dae.png" alt="Logo DAE" class="print-header-logo" />
+            <img src="/logo-dge-mendoza.png" alt="Logo DGE Mendoza" class="print-header-logo" />
           </div>
           <hr class="print-header-sep" />
           <h1 class="print-title">${escapeHtml(title)}</h1>

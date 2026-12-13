@@ -18,7 +18,7 @@ function buildPrintHtml(contacts, title) {
   const rows = getContactTableRows(contacts);
   const escapedTitle = escapeHtml(title);
   const footer = escapeHtml(CONTACTS_TABLE_FOOTER);
-  const logoUrl = `${window.location.origin}/logo-dae.png`;
+  const logoUrl = `${window.location.origin}/logo-dge-mendoza.png`;
 
   const tableRows = rows
     .map(

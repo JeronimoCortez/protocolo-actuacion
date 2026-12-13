@@ -18,20 +18,20 @@ import {
   SEXO,
   SI_NO,
 } from "../../data/acta";
+import { guardarDatosSesion, leerDatosSesion } from "../../lib/datosSesion";
 
 // Formulario online del Anexo I (Acta Ley N.° 9054). Privacidad: los datos (de menores y de posibles delitos)
-// viven solo en el estado de este componente; no se guardan en ningún storage ni se envían a ningún servidor.
-// El PDF se arma en el navegador. Lo único que se lee (nunca se escribe) es la escuela que recuerda la Hoja de ruta.
+// viven solo en el estado de este componente; el contenido del acta nunca se guarda ni se envía a ningún servidor.
+// El PDF se arma en el navegador. Lo único que se recuerda es la escuela (lib/datosSesion.js, en sessionStorage hasta
+// que se cierre la pestaña): se precarga al abrir y se actualiza al generar o imprimir el PDF.
 
-const PROTOCOL_STORAGE_KEY = "protocolos-pdf-datos";
-
-const TEXTAREA_CLASS = `${INPUT_CLASS.replace("h-12 ", "")} min-h-[120px] py-3 leading-6`;
-const HINT_CLASS = "mt-1.5 text-sm leading-5 text-ds-amber-800";
-const HELP_CLASS = "mt-1.5 text-sm leading-5 text-ds-n-700";
+export const TEXTAREA_CLASS = `${INPUT_CLASS.replace("h-12 ", "")} min-h-[120px] py-3 leading-6`;
+export const HINT_CLASS = "mt-1.5 text-sm leading-5 text-ds-amber-800";
+export const HELP_CLASS = "mt-1.5 text-sm leading-5 text-ds-n-700";
 const CHOICE_TILE =
   "flex min-h-12 cursor-pointer items-center gap-3 rounded-md border-[1.5px] border-ds-n-300 bg-white px-4 text-base text-ds-n-900 transition-colors hover:bg-ds-navy-50 has-[:checked]:border-ds-navy-900 has-[:checked]:bg-ds-navy-50 has-[:checked]:font-semibold has-[:focus-visible]:shadow-ds-focus";
 const CHOICE_INPUT = "h-5 w-5 shrink-0 accent-[var(--ds-navy-900)] focus:outline-none";
-const GHOST_BUTTON =
+export const GHOST_BUTTON =
   "inline-flex h-12 items-center justify-center gap-2 rounded-md px-4 text-sm font-bold text-ds-navy-900 transition-colors hover:bg-ds-navy-100 focus-visible:shadow-ds-focus focus-visible:outline-none md:text-base";
 
 // Secciones en el orden del PDF original; `keys` sirve para el indicador de avance
@@ -55,7 +55,7 @@ const SECTIONS = [
   { id: "firma", title: "Quien firma (denunciante)", keys: ["firmaAclaracion", "firmaDni", "firmaDomicilio", "firmaTelefono", "firma"] },
 ];
 
-const hasValue = (value) => (Array.isArray(value) ? value.length > 0 : String(value ?? "").trim() !== "");
+export const hasValue = (value) => (Array.isArray(value) ? value.length > 0 : String(value ?? "").trim() !== "");
 
 // Acta completa (para marcar el paso del protocolo): todos los campos, salvo la firma manuscrita (opcional) y los
 // que dependen de otra respuesta cuando no aplican
@@ -69,14 +69,6 @@ function isRequired(key, form) {
 const incompleteSections = (form) =>
   SECTIONS.filter((section) => section.keys.some((key) => isRequired(key, form) && !hasValue(form[key])));
 
-function readStoredSchool() {
-  try {
-    return String(JSON.parse(window.localStorage.getItem(PROTOCOL_STORAGE_KEY) || "{}").escuela ?? "").trim();
-  } catch {
-    return "";
-  }
-}
-
 // Ayudas de formato: solo avisan, nunca bloquean la generación del PDF
 const formatHints = {
   dni: (value) => (/[^\d.\s]/.test(value) ? "El DNI suele llevar solo números." : ""),
@@ -86,7 +78,7 @@ const formatHints = {
   escuelaMail: (value) => (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? "Revisá el formato del mail (ej.: escuela@mendoza.edu.ar)." : ""),
 };
 
-function Field({ id, label, help, hint, className = "", children }) {
+export function Field({ id, label, help, hint, className = "", children }) {
   const helpId = help ? `${id}-ayuda` : undefined;
   const hintId = `${id}-aviso`;
   return (
@@ -107,7 +99,7 @@ function Field({ id, label, help, hint, className = "", children }) {
   );
 }
 
-function ChoiceGroup({ name, legend, options, value, onChange, multiple = false, columns = "sm:grid-cols-3" }) {
+export function ChoiceGroup({ name, legend, options, value, onChange, multiple = false, columns = "sm:grid-cols-3" }) {
   const selected = multiple ? value : value ? [value] : [];
   const toggle = (optionValue) => {
     if (multiple) onChange(value.includes(optionValue) ? value.filter((item) => item !== optionValue) : [...value, optionValue]);
@@ -146,9 +138,10 @@ function ChoiceGroup({ name, legend, options, value, onChange, multiple = false,
   );
 }
 
-function AccordionSection({ section, index, open, filled, onToggle, children }) {
-  const buttonId = `acta-seccion-${section.id}-boton`;
-  const panelId = `acta-seccion-${section.id}`;
+// `idPrefix` y `marker` (lo que va en el círculo, por defecto el número de orden) los usa el Informe de Paradero
+export function AccordionSection({ section, index, open, filled, onToggle, idPrefix = "acta", marker = index + 1, children }) {
+  const buttonId = `${idPrefix}-seccion-${section.id}-boton`;
+  const panelId = `${idPrefix}-seccion-${section.id}`;
   return (
     <section className="border-b border-ds-n-200 last:border-b-0">
       <h3>
@@ -166,7 +159,7 @@ function AccordionSection({ section, index, open, filled, onToggle, children }) 
             }`}
             aria-hidden="true"
           >
-            {index + 1}
+            {marker}
           </span>
           <span className="min-w-0 flex-1 text-base font-bold leading-6 text-ds-navy-900">{section.title}</span>
           <ChevronDown
@@ -200,10 +193,10 @@ export default function ActaFormModal({ anexo, open, onClose, step = null }) {
   const [busy, setBusy] = useState(false);
   const confirmCancelRef = useRef(null);
 
-  // Al abrir: formulario vacío, con la escuela de la Hoja de ruta si estaba (solo lectura)
+  // Al abrir: formulario vacío, con la escuela recordada en esta pestaña si la hay
   useEffect(() => {
     if (!open) return;
-    const escuela = readStoredSchool();
+    const { escuela } = leerDatosSesion();
     const initial = { ...ACTA_VACIA, escuela };
     setForm(initial);
     setBaseline(initial);
@@ -302,6 +295,7 @@ export default function ActaFormModal({ anexo, open, onClose, step = null }) {
     try {
       const doc = await buildPdf();
       doc.save(ACTA_FILENAME);
+      guardarDatosSesion({ escuela: form.escuela });
       if (step && !step.done && missingSections.length === 0) {
         step.onComplete();
         setStatus(`PDF generado: ${ACTA_FILENAME}. ${step.label} marcado como completado.`);
@@ -321,6 +315,7 @@ export default function ActaFormModal({ anexo, open, onClose, step = null }) {
     setBusy(true);
     try {
       const doc = await buildPdf();
+      guardarDatosSesion({ escuela: form.escuela });
       if (!printWindow) {
         doc.save(ACTA_FILENAME);
         setStatus("El navegador bloqueó la ventana de impresión: se descargó el PDF para imprimirlo.");

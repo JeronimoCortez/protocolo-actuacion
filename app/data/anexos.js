@@ -17,6 +17,7 @@ export const anexos = [
     formulario: "acta",
     portada: "/portada-anexo-1.png",
     banner: "/banner-anexo-1.png",
+    bannerMobile: "/banner-anexo-1-mobile.png",
   },
   {
     id: "anexo-2",
@@ -31,6 +32,7 @@ export const anexos = [
     archivo: "Anexo_2.pdf",
     portada: "/portada-anexo-2.png",
     banner: "/banner-anexo-2.png",
+    bannerMobile: "/banner-anexo-2-mobile.png",
   },
   {
     id: "anexo-3",
@@ -45,6 +47,7 @@ export const anexos = [
     archivo: "Anexo_3.pdf",
     portada: "/portada-anexo-3.png",
     banner: "/banner-anexo-3.png",
+    bannerMobile: "/banner-anexo-3-mobile.png",
   },
   {
     id: "anexo-4",
@@ -59,5 +62,6 @@ export const anexos = [
     archivo: "Anexo_4.pdf",
     portada: "/portada-anexo-4.png",
     banner: "/banner-anexo-4.png",
+    bannerMobile: "/banner-anexo-4-mobile.png",
   },
 ];

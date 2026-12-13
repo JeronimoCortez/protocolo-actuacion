@@ -19,7 +19,7 @@ export default function ContactsPrintTable({ contacts, title }) {
     <div data-contacts-print className="hidden bg-white font-sans text-[#111] print:block">
       <style>{PAGE_RULES}</style>
       <div className="mb-[14pt] border-b-[0.5pt] border-[#c8c8c8] pb-[8pt]">
-        <img src="/logo-dae.png" alt="DGE · Dirección de Acompañamiento Escolar" className="block h-[24pt] w-auto" />
+        <img src="/logo-dge-mendoza.png" alt="DGE · Dirección de Acompañamiento Escolar" className="block h-[24pt] w-auto" />
       </div>
       <p className="text-[16pt] font-bold leading-[20pt]">{title}</p>
       <p className="mb-[12pt] mt-[3pt] text-[9pt] text-[#5a5a5a]">{getContactsTableSubtitle(rows.length)}</p>

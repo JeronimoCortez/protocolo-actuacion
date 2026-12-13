@@ -744,7 +744,7 @@ function signaturesHtml(data) {
 
 export function buildPrintableHtml(options) {
   const data = prepareDocument(options);
-  const logoUrl = options.logoUrl || "/logo-dae.png";
+  const logoUrl = options.logoUrl || "/logo-dge-mendoza.png";
   const labelColor = labelTextColor(data.theme);
 
   const stepBlocks = data.blocks.filter((block) => block.type === "step");
@@ -772,14 +772,19 @@ export function buildPrintableHtml(options) {
 <meta charset="utf-8" />
 <title>${escapeHtml(data.titulo)}</title>
 <style>
-  @page { size: A4; margin: 18mm 18mm 20mm; @bottom-right { content: "Página " counter(page) " de " counter(pages); font: italic 8.5pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: ${NAVY}; } }
+  @page { size: A4; margin: 0 18mm 20mm;
+    @bottom-left { content: "${escapeHtml(FOOTER_TEXT)}"; font: italic 8.5pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: ${NAVY}; }
+    @bottom-right { content: "Página " counter(page) " de " counter(pages); font: italic 8.5pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: ${NAVY}; } }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #fff; }
   body { color: ${NAVY}; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 11pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   p { margin: 0; }
-  .stripe { position: fixed; top: -18mm; left: -18mm; width: 210mm; height: ${STRIPE_H - STRIPE_OUT}pt; }
-  .stripe span { position: absolute; top: -${STRIPE_OUT}pt; width: ${STRIPE_W}pt; height: ${STRIPE_H}pt; border-radius: 0 0 ${STRIPE_RADIUS}pt ${STRIPE_RADIUS}pt; }
-  .footer { position: fixed; left: 0; right: 0; bottom: -10mm; border-top: 0.5pt solid ${LINE_SOFT}; padding-top: 6pt; font-style: italic; font-size: 8.5pt; }
+  /* La franja va en el <thead> de una tabla: el navegador lo repite en cada página como contenido normal (no se superpone al texto) */
+  table.sheet { width: 100%; border-collapse: collapse; }
+  table.sheet > thead { display: table-header-group; }
+  table.sheet td { padding: 0; }
+  .band { position: relative; height: 18mm; margin: 0 -18mm; }
+  .band span { position: absolute; top: -${STRIPE_OUT}pt; width: ${STRIPE_W}pt; height: ${STRIPE_H}pt; border-radius: 0 0 ${STRIPE_RADIUS}pt ${STRIPE_RADIUS}pt; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15pt; }
   .top img { height: ${LOGO_HEIGHT}pt; width: auto; display: block; }
   .generated { font-style: italic; font-size: 8.5pt; margin-top: 4pt; }
@@ -830,12 +835,13 @@ export function buildPrintableHtml(options) {
   .signature-img { display: block; max-width: ${SIGNATURE_MAX_WIDTH}pt; max-height: ${SIGNATURE_MAX_HEIGHT}pt; width: auto; height: auto; }
   .clarification-name { display: block; font-size: ${CLARIFICATION_NAME.size}pt; line-height: ${CLARIFICATION_NAME.lineHeight}pt; overflow-wrap: anywhere; }
   .clarification-role { display: block; font-size: ${CLARIFICATION_ROLE.size}pt; line-height: ${CLARIFICATION_ROLE.lineHeight}pt; color: ${MUTED_TEXT}; overflow-wrap: anywhere; }
-  @media screen { body { max-width: 210mm; margin: 0 auto; padding: 18mm; } .stripe, .footer { display: none; } }
+  @media screen { body { max-width: 210mm; margin: 0 auto; padding: 18mm; } .band { display: none; } }
 </style>
 </head>
 <body>
-  <div class="stripe" aria-hidden="true">${stripe}</div>
-  <div class="footer">${escapeHtml(FOOTER_TEXT)}</div>
+  <table class="sheet">
+  <thead><tr><td><div class="band" aria-hidden="true">${stripe}</div></td></tr></thead>
+  <tbody><tr><td>
   <main>
     <div class="top"><img id="logo" src="${escapeHtml(logoUrl)}" alt="DGE · Dirección de Acompañamiento Escolar" /><span class="generated">${escapeHtml(data.generatedLabel)}</span></div>
     ${data.ejeLabel ? `<div class="eje">${escapeHtml(data.ejeLabel)}</div>` : ""}
@@ -854,6 +860,8 @@ export function buildPrintableHtml(options) {
       ${signaturesHtml(data)}
     </div>
   </main>
+  </td></tr></tbody>
+  </table>
   <script>
     (function () {
       var printed = false;
