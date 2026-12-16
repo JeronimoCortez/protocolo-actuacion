@@ -34,8 +34,8 @@ function DocumentDataDialog({ action, fields, onChange, signature, onSignatureCh
   const formId = `${baseId}-form`;
   const actionLabel = ACTION_LABELS[action];
 
-  // Portal al body: el diálogo puede abrirse desde otro modal ("Resumen de pasos").
-  // El contenedor corta la propagación del teclado para que el modal de abajo no atrape el foco ni se cierre con Esc.
+  // Portal al body. El contenedor corta la propagación del teclado para que un modal de abajo no atrape el foco ni se
+  // cierre con Esc.
   return createPortal(
     <div onKeyDown={(event) => event.stopPropagation()}>
       <Sheet

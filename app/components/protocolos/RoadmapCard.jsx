@@ -1,6 +1,6 @@
 "use client";
 
-import { ListChecks, Route, ShieldCheck } from "lucide-react";
+import { FilePen, Route, ShieldCheck } from "lucide-react";
 import ProtocolStepsPdfActions from "../ProtocolStepsPdfActions";
 
 const SEGMENT_OUTLINE = "inset 0 0 0 1px color-mix(in srgb, var(--ds-navy-900) 60%, transparent)";
@@ -33,12 +33,17 @@ export function SegmentedBar({ total, completed, color, className = "" }) {
   );
 }
 
+// "Confeccionar acta" (Acta para registro de situaciones emergentes). Sin `onOpenActa` no se muestra: los apartados
+// que usan el Acta del Anexo I no lo llevan (data/actaSituaciones.js). Recibe el botón para devolverle el foco al cerrar.
+const ACTA_BUTTON =
+  "flex items-center justify-center gap-2 rounded-md bg-ds-navy-900 text-sm font-bold text-white transition-colors hover:bg-ds-navy-800 focus-visible:shadow-ds-focus focus-visible:outline-none";
+
 function ProgressSemantics({ completed, total, percent }) {
   return <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={`${completed} de ${total} pasos completados`} className="sr-only" />;
 }
 
 // Tarjeta de escritorio (columna derecha, fija al desplazarse)
-export function RoadmapCard({ total, completed, percent, nextLabel, color, onOpenSummary, pdfProps }) {
+export function RoadmapCard({ total, completed, percent, nextLabel, color, onOpenActa = null, pdfProps }) {
   const isDone = total > 0 && completed === total;
   return (
     <section aria-labelledby="hoja-ruta-titulo" className="rounded-lg border border-ds-n-200 bg-white p-5 shadow-ds-card">
@@ -62,15 +67,12 @@ export function RoadmapCard({ total, completed, percent, nextLabel, color, onOpe
       ) : (
         <p className="mt-3 text-sm font-semibold leading-5 text-ds-n-700">{nextLabel ? `Siguiente: ${nextLabel}` : "Sin pasos"}</p>
       )}
-      <button
-        type="button"
-        onClick={onOpenSummary}
-        disabled={!total}
-        className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-md bg-ds-navy-900 px-4 text-sm font-bold text-white hover:bg-ds-navy-800 focus-visible:shadow-ds-focus focus-visible:outline-none disabled:opacity-50"
-      >
-        <ListChecks size={18} strokeWidth={2} aria-hidden="true" />
-        Ver resumen de pasos
-      </button>
+      {onOpenActa ? (
+        <button type="button" onClick={(event) => onOpenActa(event.currentTarget)} className={`${ACTA_BUTTON} mt-4 h-12 w-full px-4`}>
+          <FilePen size={18} strokeWidth={2} aria-hidden="true" />
+          Confeccionar acta
+        </button>
+      ) : null}
       <div className="mt-3">
         <ProtocolStepsPdfActions {...pdfProps} variant="card" />
       </div>
@@ -79,7 +81,7 @@ export function RoadmapCard({ total, completed, percent, nextLabel, color, onOpe
 }
 
 // Versión compacta (mobile y tablet): barra fija bajo el header
-export function RoadmapCompact({ total, completed, percent, color, onOpenSummary, pdfProps }) {
+export function RoadmapCompact({ total, completed, percent, color, onOpenActa = null, pdfProps }) {
   return (
     <section
       aria-label="Hoja de ruta"
@@ -100,15 +102,17 @@ export function RoadmapCompact({ total, completed, percent, color, onOpenSummary
         <SegmentedBar total={total} completed={completed} color={color} className="mt-2" />
       </div>
       <div className="flex shrink-0 gap-2">
-        <button
-          type="button"
-          onClick={onOpenSummary}
-          disabled={!total}
-          aria-label="Ver resumen de pasos"
-          className="flex h-11 w-11 items-center justify-center rounded-md bg-ds-navy-900 text-white focus-visible:shadow-ds-focus focus-visible:outline-none disabled:opacity-50"
-        >
-          <ListChecks size={20} strokeWidth={2} aria-hidden="true" />
-        </button>
+        {onOpenActa ? (
+          <button
+            type="button"
+            onClick={(event) => onOpenActa(event.currentTarget)}
+            aria-label="Confeccionar acta"
+            title="Confeccionar acta"
+            className={`${ACTA_BUTTON} h-11 w-11`}
+          >
+            <FilePen size={20} strokeWidth={2} aria-hidden="true" />
+          </button>
+        ) : null}
         <ProtocolStepsPdfActions {...pdfProps} variant="icons" />
       </div>
     </section>

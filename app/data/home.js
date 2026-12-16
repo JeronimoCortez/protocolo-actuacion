@@ -3,6 +3,7 @@ export const navItems = [
   { label: "Marco Teórico", active: true, link: "/marco-teorico" },
   { label: "Protocolos", active: true, link: "/protocolos" },
   { label: "Recursos y Contactos", active: true, link: "/recursos-contactos" },
+  { label: "Acta", active: true, link: "/acta" },
   { label: "Anexos", active: true, link: "/anexos" },
 ];
 

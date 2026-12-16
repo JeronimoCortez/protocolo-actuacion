@@ -20,18 +20,20 @@ import FloatingEmergencyFab from "../components/FloatingEmergencyFab";
 import ProtocolStepsPdfActions from "../components/ProtocolStepsPdfActions";
 import ActaFormModal from "../components/anexos/ActaFormModal";
 import ParaderoFormModal from "../components/protocolos/ParaderoFormModal";
+import ActaSituacionesFormModal from "../components/protocolos/ActaSituacionesFormModal";
 import ComunicadoEditable from "../components/protocolos/ComunicadoEditable";
 import { anexos } from "../data/anexos";
 import { getParaderoVariante } from "../data/paradero";
 import { getComunicado } from "../data/comunicado";
+import { apartadoDelProcedimiento, muestraActaSituaciones, textoDelPaso } from "../data/actaSituaciones";
 import Link from "next/link";
 import PageHeroBand from "../components/PageHeroBand";
 import { CalendarCheck, Check, ChevronDown, Download, FilePen, Info, Lock, PhoneCall, Scale, ShieldCheck } from "lucide-react";
 import EjeBanner from "../components/protocolos/EjeBanner";
 import EjeSelector from "../components/protocolos/EjeSelector";
 import { RoadmapCard, RoadmapCompact } from "../components/protocolos/RoadmapCard";
-import StepsSummaryModal from "../components/protocolos/StepsSummaryModal";
 import TitleSelector from "../components/protocolos/TitleSelector";
+import StyledSelect from "../components/protocolos/StyledSelect";
 import { getEjeTheme } from "../components/protocolos/ejeTheme";
 import { EjeIcon, SECTION_COLORS, SectionIcon, getEjeBrand } from "../components/brandIcons";
 import {
@@ -761,31 +763,6 @@ function ProtocolIntroduction({ data, collapsed = false, onToggleCollapsed }) {
   );
 }
 
-function StyledSelect({ id, value, onChange, children, disabled = false }) {
-  return (
-    <div className="relative mt-2">
-      <select
-        id={id}
-        value={value}
-        onChange={onChange}
-        disabled={disabled}
-        className="h-12 w-full appearance-none rounded-lg border-[1.5px] border-ds-n-300 bg-white px-3 pr-10 text-base font-medium text-ds-n-900 outline-none transition focus-visible:border-ds-blue-600 focus-visible:shadow-ds-focus disabled:cursor-not-allowed disabled:bg-ds-navy-100"
-      >
-        {children}
-      </select>
-      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-ds-navy-900">
-        <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-          <path
-            fillRule="evenodd"
-            d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.51a.75.75 0 01-1.08 0l-4.25-4.51a.75.75 0 01.02-1.06z"
-            clipRule="evenodd"
-          />
-        </svg>
-      </span>
-    </div>
-  );
-}
-
 const EjeThemeContext = createContext(null);
 // Abre el formulario online de un paso (ej.: acta del Anexo I): ({ formulario, stepId, label, archivo }, botón que lo abrió)
 const StepFormContext = createContext(null);
@@ -1226,11 +1203,14 @@ function ProtocolosPageContent() {
   const [selectedSubcategoryByCategoryScope, setSelectedSubcategoryByCategoryScope] = useState({});
   const [conditionSelections, setConditionSelections] = useState({});
   const [completedByScope, setCompletedByScope] = useState({});
-  const [summaryOpen, setSummaryOpen] = useState(false);
   // Formulario online abierto desde un paso: { formulario, stepId, label, archivo, scopeKey }. Se desmonta al cerrar (privacidad de los datos)
   const [stepForm, setStepForm] = useState(null);
   // Botón que abrió el formulario: recibe el foco al cerrar
   const stepFormTriggerRef = useRef(null);
+  // Acta para registro de situaciones emergentes: precarga tomada del procedimiento al abrirla ({ ejeNumero, eje,
+  // situacion, pasos }). Se desmonta al cerrar (privacidad de los datos). No marca pasos de la Hoja de ruta.
+  const [actaSituaciones, setActaSituaciones] = useState(null);
+  const actaSituacionesTriggerRef = useRef(null);
   const bannerRef = useRef(null);
 
   const selectedEje = useMemo(() => ejes.find((eje) => eje.id === selectedEjeId) ?? null, [ejes, selectedEjeId]);
@@ -1441,6 +1421,55 @@ function ProtocolosPageContent() {
     });
   };
 
+  // Procedimiento abierto: decide si va "Confeccionar acta" (no en los apartados del Anexo I) y precarga la situación
+  const apartado = selectedEje && selectedSubeje
+    ? apartadoDelProcedimiento({
+        eje: selectedEje,
+        subeje: selectedSubeje,
+        categoria: activeCategory?.value ?? null,
+        subcategoria: activeSubcategory?.value ?? null,
+      })
+    : null;
+  // Sin eje o situación no hay acta que confeccionar: no se muestra el botón
+  const handleOpenActaSituaciones =
+    muestraActaSituaciones(apartado?.codigo) && apartado.situacion && selectedEje?.nombre
+      ? (trigger) => {
+          actaSituacionesTriggerRef.current = trigger;
+          setActaSituaciones({
+            ejeNumero: selectedEje.numero,
+            eje: `${selectedEje.numero} – ${selectedEje.nombre}`,
+            situacion: apartado.situacion,
+            etiqueta: apartado.etiqueta,
+            nombre: apartado.nombre,
+            // Pasos de la vista actual (ramas, condiciones y tipo de arma elegidos), con su número del protocolo
+            pasos: allSteps.map((entry) => {
+              const stepConditions = Array.isArray(entry.step.condiciones) ? entry.step.condiciones.filter(isObject) : [];
+              const selected = getSelectedStepCondition(stepConditions, `${entry.id}/condiciones`, conditionSelections);
+              const condicion = selected
+                ? {
+                    titulo: getConditionTitle(selected.condition, stepConditions[selected.index] ? selected.index : 0),
+                    acciones: selected.condition.comunicado ? [] : selected.condition.acciones,
+                  }
+                : null;
+              return {
+                numero: String(entry.step.paso ?? "").trim(),
+                texto: textoDelPaso(entry.step, condicion),
+                // Marcado como completado en la Hoja de ruta
+                completado: Boolean(completedSteps[entry.id]),
+              };
+            }),
+          });
+        }
+      : null;
+
+  const handleCloseActaSituaciones = () => {
+    setActaSituaciones(null);
+    requestAnimationFrame(() => {
+      actaSituacionesTriggerRef.current?.focus();
+      actaSituacionesTriggerRef.current = null;
+    });
+  };
+
   const handleConditionSelection = (path, value) => {
     setConditionSelections((previous) => ({ ...previous, [path]: value }));
   };
@@ -1581,7 +1610,6 @@ function ProtocolosPageContent() {
     setSelectedEjeId("");
     setSelectedSubejeId("");
     setConditionSelections({});
-    setSummaryOpen(false);
     scrollToId("selector-de-eje");
   };
 
@@ -1666,7 +1694,7 @@ function ProtocolosPageContent() {
                       completed={completedCount}
                       percent={progressPercent}
                       color={ejeTheme.color}
-                      onOpenSummary={() => setSummaryOpen(true)}
+                      onOpenActa={handleOpenActaSituaciones}
                       pdfProps={pdfProps}
                     />
 
@@ -1807,7 +1835,6 @@ function ProtocolosPageContent() {
                       title="Confidencialidad (lineamientos clave)"
                       items={ejeConfidentiality}
                       theme="rose"
-                      defaultOpen
                     />
 
                     {protocolNode ? (
@@ -1855,23 +1882,16 @@ function ProtocolosPageContent() {
                       percent={progressPercent}
                       nextLabel={nextStepLabel}
                       color={ejeTheme.color}
-                      onOpenSummary={() => setSummaryOpen(true)}
+                      onOpenActa={handleOpenActaSituaciones}
                       pdfProps={pdfProps}
                     />
                   </aside>
                 </div>
               )}
 
-              <StepsSummaryModal
-                open={summaryOpen}
-                onClose={() => setSummaryOpen(false)}
-                eje={selectedEje}
-                protocolTitle={protocolTitle}
-                entries={allSteps}
-                completedSteps={completedSteps}
-                onToggleStep={handleToggleStep}
-                pdfProps={pdfProps}
-              />
+              {actaSituaciones ? (
+                <ActaSituacionesFormModal precarga={actaSituaciones} onClose={handleCloseActaSituaciones} />
+              ) : null}
 
               {stepForm?.formulario === "acta" && actaAnexo ? (
                 <ActaFormModal

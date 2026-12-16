@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import Sheet from "./Sheet";
 
-function CodeBadge({ code, selected }) {
+// Insignia con el código del título (también la usa el encabezado del Acta de situaciones emergentes)
+export function CodeBadge({ code, selected }) {
   return (
     <span
       className={`inline-flex h-8 min-w-[44px] shrink-0 items-center justify-center rounded-md border px-2.5 text-sm font-bold ${

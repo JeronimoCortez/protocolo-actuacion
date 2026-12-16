@@ -180,6 +180,8 @@ export default function PdfViewerModal({ anexo, onClose }) {
 
   const isReady = status === "ready";
   const controlsDisabled = !pdf || status === "error";
+  // Nombre del documento en el encabezado: "Anexo II" o, para otros PDF (el modelo de Acta), su `etiqueta`
+  const etiqueta = anexo.etiqueta ?? `Anexo ${anexo.numero}`;
 
   return (
     <Sheet
@@ -202,7 +204,7 @@ export default function PdfViewerModal({ anexo, onClose }) {
       }
       eyebrow={
         <>
-          Anexo {anexo.numero} · PDF · {anexo.paginas}
+          {etiqueta} · PDF · {anexo.paginas}
           <span className="md:hidden"> pág.</span>
           <span className="hidden md:inline"> {anexo.paginas === 1 ? "página" : "páginas"}</span>
         </>
@@ -312,7 +314,7 @@ export default function PdfViewerModal({ anexo, onClose }) {
                 ref={canvasRef}
                 className={`block bg-white shadow-ds-card ${isReady ? "" : "invisible"}`}
                 role="img"
-                aria-label={`Página ${pageNumber} de ${totalPages} de Anexo ${anexo.numero}`}
+                aria-label={`Página ${pageNumber} de ${totalPages} de ${etiqueta}`}
               />
             </div>
             {status === "loading" ? (

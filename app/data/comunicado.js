@@ -85,7 +85,7 @@ const bloquesAmenazas = ({ pertenenciasDe, vinieta }) => [
 
 // Protocolo 10.1 · Amenazas de intimidación pública, paso 5. El texto debe coincidir con el del PDF estático
 // (app/data/comunicados/Comunicado_Oficial_Eje10_10.1.pdf) y con las `acciones` del paso 5 de ejeDiez.json, que
-// siguen usando el resumen de pasos y la Hoja de ruta.
+// sigue usando la Hoja de ruta.
 const INTIMIDACION_PUBLICA = {
   id: "intimidacion-publica",
   titulo: "COMUNICADO OFICIAL",
@@ -120,8 +120,8 @@ const INTIMIDACION_PUBLICA = {
 
 // Protocolo 11.2 · Interacción con las familias, paso 3, modelo de comunicación institucional sugerido. El texto debe
 // coincidir con el del PDF estático (app/data/comunicados/Comunicacion_Institucional_Eje11_11.2.pdf) y con las
-// `acciones` de la condición `modelo_de_comunicación_institucional_sugerido` de ejeOnce.json, que siguen usando el
-// resumen de pasos y la Hoja de ruta.
+// `acciones` de la condición `modelo_de_comunicación_institucional_sugerido` de ejeOnce.json, que sigue usando la
+// Hoja de ruta.
 const COMUNICACION_INSTITUCIONAL = {
   id: "comunicacion-institucional",
   // Sin título en el PDF ni en la copia; en pantalla se muestra `tituloPantalla`

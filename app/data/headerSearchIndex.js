@@ -166,7 +166,19 @@ function dedupeEntries(entries) {
   });
 }
 
+// Secciones del sitio que no salen de los datos de ejes ni de contactos
+const PAGE_ENTRIES = [
+  {
+    id: "pagina-acta",
+    type: "pagina",
+    title: "Acta de situaciones emergentes",
+    subtitle: "Acta · Modelo para registrar el emergente",
+    href: "/acta",
+  },
+];
+
 export const HEADER_SEARCH_INDEX = dedupeEntries([
+  ...PAGE_ENTRIES,
   ...buildEjeEntries(),
   ...buildContactoEntries(),
 ]);
